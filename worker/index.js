@@ -78,7 +78,9 @@ export default {
     const b=await body(req), phone=String(b.phone||""), code=String(b.code||"");
     if(!phoneOK(phone)||!/^\d{4,10}$/.test(code)) return fail("Enter a valid mobile number and OTP");
     const testMode=env.AUTH_TEST_MODE==="true" && phone===String(env.ADMIN_PHONE||"") && !!env.AUTH_TEST_CODE;
-    if(!testMode || code!==String(env.AUTH_TEST_CODE)) {
+    if(testMode) {
+      if(code!==String(env.AUTH_TEST_CODE)) return fail("Temporary test access code is incorrect",401);
+    } else {
       const v=await twilio(env,"/VerificationCheck",{To:"+91"+phone,Code:code});
       if(v.status!=="approved") return fail("OTP is incorrect or expired",401);
     }
