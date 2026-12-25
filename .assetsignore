@@ -1,0 +1,8 @@
+node_modules/
+.git/
+.github/
+worker/
+migrations/
+README.md
+README-COMMUNITY-IMPLEMENTATION.md
+wrangler.jsonc
