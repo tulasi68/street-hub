@@ -1,0 +1,70 @@
+/**
+ * Home screen – category grid + quick sections
+ */
+const Home = {
+  render() {
+    const app = document.getElementById('app');
+    UI.renderBottomNav('home');
+
+    const openCount = SHOPS.filter(s => s.status === 'open').length;
+
+    app.innerHTML = `
+      <div class="card" style="background: linear-gradient(135deg, #0f766e 0%, #0d9488 100%); color: white; border: none;">
+        <h2 style="color:white; margin-bottom:4px;">Hello${State.user ? ', ' + (State.user.name || '') : ''} 👋</h2>
+        <p style="opacity:0.9; font-size:0.9rem;">Your street has ${openCount} places open right now</p>
+      </div>
+
+      <div class="section-title">What do you need?</div>
+      <div class="category-grid">
+        ${CATEGORIES.map(c => {
+          const openShops = getShopsByCategory(c.id).filter(s => s.status === 'open').length;
+          const hasClosedOnly = getShopsByCategory(c.id).length > 0 && openShops === 0;
+          return `
+            <div class="cat-item" onclick="Home.openCategory('${c.id}')">
+              <span class="status ${hasClosedOnly ? 'closed' : (openShops ? '' : 'closed')}"></span>
+              <span class="emoji">${c.emoji}</span>
+              <span class="label">${c.label}</span>
+            </div>
+          `;
+        }).join('')}
+      </div>
+
+      <div class="section-title">
+        Popular today
+        <a href="#" onclick="Home.openCategory('grocery'); return false;">See all</a>
+      </div>
+      <div class="chips">
+        <span class="chip active" onclick="Home.quickSearch('milk')">Milk</span>
+        <span class="chip" onclick="Home.quickSearch('tomato')">Tomatoes</span>
+        <span class="chip" onclick="Home.quickSearch('chai')">Chai</span>
+        <span class="chip" onclick="Home.quickSearch('haircut')">Haircut</span>
+        <span class="chip" onclick="Home.quickSearch('pool')">Pool / Resort</span>
+        <span class="chip" onclick="Home.quickSearch('beer')">Brewery</span>
+      </div>
+
+      <div class="section-title">Nearby & Open</div>
+      ${SHOPS.filter(s => s.status === 'open').slice(0, 5).map(s => `
+        <div class="card shop-card" onclick="Shops.openShop(${s.id})">
+          <div class="shop-img">${s.emoji}</div>
+          <div class="shop-info">
+            <h3>${s.name}</h3>
+            <div class="shop-meta">${s.distance} · ${s.openHours.split(',')[0]}</div>
+            <div class="shop-tags">
+              ${UI.statusBadge(s.status)}
+              <span class="badge">★ ${s.rating}</span>
+            </div>
+          </div>
+        </div>
+      `).join('')}
+    `;
+  },
+
+  openCategory(catId) {
+    State.selectedCategory = catId;
+    Shops.showCategory(catId);
+  },
+
+  quickSearch(term) {
+    App.openSearch(term);
+  }
+};
