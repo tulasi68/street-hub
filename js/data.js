@@ -1,131 +1,172 @@
 /**
- * Mock data for StreetHub – 2km street in Bangalore
+ * Mock data for StreetHub – real shops on the street
  * Categories + sample shops + products/services
  */
 
 const CATEGORIES = [
   { id: 'grocery',      label: 'Grocery',      emoji: '🛒', type: 'product' },
   { id: 'vegetables',   label: 'Vegetables',   emoji: '🥬', type: 'product' },
-  { id: 'fruits',       label: 'Fruits',       emoji: '🍎', type: 'product' },
   { id: 'medical',      label: 'Medical',      emoji: '💊', type: 'product' },
-  { id: 'tea',          label: 'Tea & Snacks', emoji: '☕', type: 'product' },
+  { id: 'tea',          label: 'Coffee & Tea', emoji: '☕', type: 'product' },
+  { id: 'sweets',       label: 'Sweets',       emoji: '🍬', type: 'product' },
+  { id: 'bakery',       label: 'Bakery',       emoji: '🥐', type: 'product' },
   { id: 'clinic',       label: 'Clinics',      emoji: '🏥', type: 'service' },
   { id: 'beauty',       label: 'Beauty',       emoji: '💅', type: 'service' },
   { id: 'haircut',      label: 'Haircut',      emoji: '💇', type: 'service' },
-  { id: 'scooter',      label: 'Scooter',      emoji: '🛵', type: 'service' },
+  { id: 'optical',      label: 'Optical',      emoji: '🥽', type: 'service' },
+  { id: 'tailor',       label: 'Tailor',       emoji: '🧵', type: 'service' },
+  { id: 'temple',       label: 'Temple',       emoji: '🛕', type: 'venue' },
   { id: 'resort',       label: 'Resort',       emoji: '🏖️', type: 'venue' },
   { id: 'brewery',      label: 'Brewery',      emoji: '🍺', type: 'venue' },
 ];
 
 const SHOPS = [
-  // Grocery
+  // Grocery / Provision
   {
-    id: 1, category: 'grocery', name: 'Fresh Mart Neighbourhood',
-    address: 'Near Main Gate, Block A', distance: '180 m',
+    id: 1, category: 'grocery', name: 'Fresh Square',
+    address: 'Main road', distance: '120 m',
     phone: '9876501234', whatsapp: '9876501234',
-    status: 'open', rating: 4.6, ratingCount: 214,
+    status: 'open', rating: 4.5, ratingCount: 180,
     openHours: '7:00 AM – 10:30 PM',
-    description: 'Full grocery + household essentials. Your existing store.',
+    description: 'Full provision store – staples, household & daily needs.',
     emoji: '🛒'
   },
   {
-    id: 2, category: 'grocery', name: 'Daily Needs Store',
-    address: 'Opposite Temple Road', distance: '420 m',
+    id: 2, category: 'grocery', name: 'Mangalore Stores',
+    address: 'Near temple road', distance: '280 m',
     phone: '9876501235', whatsapp: '9876501235',
-    status: 'open', rating: 4.3, ratingCount: 98,
-    openHours: '6:30 AM – 11:00 PM',
-    description: '24×7 style convenience + staples.',
+    status: 'open', rating: 4.4, ratingCount: 95,
+    openHours: '6:30 AM – 10:00 PM',
+    description: 'Popular provision store with Mangalorean specialties.',
     emoji: '🏪'
   },
 
   // Vegetables
   {
-    id: 3, category: 'vegetables', name: 'Green Basket Veggies',
-    address: 'Street corner, near bus stop', distance: '90 m',
+    id: 3, category: 'vegetables', name: 'Halli Thora',
+    address: 'Street corner', distance: '90 m',
     phone: '9876502001', whatsapp: '9876502001',
-    status: 'open', rating: 4.7, ratingCount: 156,
+    status: 'open', rating: 4.6, ratingCount: 140,
     openHours: '6:00 AM – 9:00 PM',
-    description: 'Fresh daily from KR Market. Best tomatoes & leafy greens.',
+    description: 'Fresh vegetables daily. Local favourite.',
     emoji: '🥬'
-  },
-  {
-    id: 4, category: 'vegetables', name: 'Farm Fresh Vegetables',
-    address: 'Next to medical shop', distance: '310 m',
-    phone: '9876502002', whatsapp: '9876502002',
-    status: 'open', rating: 4.4, ratingCount: 87,
-    openHours: '5:30 AM – 8:30 PM',
-    description: 'Organic options available on request.',
-    emoji: '🥦'
-  },
-
-  // Fruits
-  {
-    id: 5, category: 'fruits', name: 'Sweet Fruit Corner',
-    address: 'Near school gate', distance: '150 m',
-    phone: '9876503001', whatsapp: '9876503001',
-    status: 'open', rating: 4.5, ratingCount: 112,
-    openHours: '7:00 AM – 9:30 PM',
-    description: 'Seasonal fruits, cut fruit packs for kids.',
-    emoji: '🍎'
   },
 
   // Medical
   {
-    id: 6, category: 'medical', name: 'Apollo Pharmacy Express',
-    address: 'Main road, ground floor', distance: '200 m',
+    id: 4, category: 'medical', name: 'Brahmi Medical Store',
+    address: 'Main road', distance: '150 m',
     phone: '9876504001', whatsapp: '9876504001',
-    status: 'open', rating: 4.8, ratingCount: 320,
-    openHours: '8:00 AM – 11:00 PM',
-    description: 'Prescription + OTC. Home delivery available.',
+    status: 'open', rating: 4.5, ratingCount: 110,
+    openHours: '8:00 AM – 10:30 PM',
+    description: 'Trusted neighbourhood medical store.',
     emoji: '💊'
   },
   {
-    id: 7, category: 'medical', name: 'Neighbourhood Medicals',
-    address: 'Beside clinic complex', distance: '280 m',
+    id: 5, category: 'medical', name: 'Lifecare Medical Store',
+    address: 'Near clinics', distance: '200 m',
     phone: '9876504002', whatsapp: '9876504002',
-    status: 'open', rating: 4.4, ratingCount: 65,
-    openHours: '8:30 AM – 10:00 PM',
-    description: 'Quick service, local trusted pharmacy.',
+    status: 'open', rating: 4.4, ratingCount: 85,
+    openHours: '8:00 AM – 10:00 PM',
+    description: 'OTC + prescription medicines.',
     emoji: '🩺'
   },
-
-  // Tea
   {
-    id: 8, category: 'tea', name: 'Chai Point & Snacks',
+    id: 6, category: 'medical', name: 'Apollo Pharmacy',
+    address: 'Main road, ground floor', distance: '180 m',
+    phone: '9876504003', whatsapp: '9876504003',
+    status: 'open', rating: 4.7, ratingCount: 320,
+    openHours: '8:00 AM – 11:00 PM',
+    description: 'Apollo Pharmacy – prescription + OTC + home delivery.',
+    emoji: '💊'
+  },
+  {
+    id: 7, category: 'medical', name: 'Karthik Medical Store',
+    address: 'Beside temple lane', distance: '220 m',
+    phone: '9876504004', whatsapp: '9876504004',
+    status: 'open', rating: 4.3, ratingCount: 70,
+    openHours: '8:30 AM – 10:00 PM',
+    description: 'Local medical store with quick service.',
+    emoji: '🏥'
+  },
+
+  // Coffee / Tea
+  {
+    id: 8, category: 'tea', name: 'Malgudi',
     address: 'Near apartment entrance', distance: '70 m',
     phone: '9876505001', whatsapp: '9876505001',
-    status: 'open', rating: 4.6, ratingCount: 189,
-    openHours: '6:00 AM – 10:00 PM',
-    description: 'Filter coffee, tea, bun-maska, evening snacks.',
+    status: 'open', rating: 4.6, ratingCount: 160,
+    openHours: '6:30 AM – 10:00 PM',
+    description: 'Filter coffee, tea, snacks. Neighbourhood favourite.',
     emoji: '☕'
+  },
+
+  // Sweets
+  {
+    id: 9, category: 'sweets', name: 'Bikaner Sweets',
+    address: 'Main road', distance: '160 m',
+    phone: '9876505101', whatsapp: '9876505101',
+    status: 'open', rating: 4.5, ratingCount: 210,
+    openHours: '9:00 AM – 10:00 PM',
+    description: 'Traditional sweets, namkeen & festive packs.',
+    emoji: '🍬'
+  },
+
+  // Bakery
+  {
+    id: 10, category: 'bakery', name: 'Delicious Bakery',
+    address: 'Near school side', distance: '190 m',
+    phone: '9876505201', whatsapp: '9876505201',
+    status: 'open', rating: 4.4, ratingCount: 95,
+    openHours: '7:00 AM – 9:30 PM',
+    description: 'Fresh bread, cakes, puffs & evening snacks.',
+    emoji: '🥐'
   },
 
   // Clinics
   {
-    id: 9, category: 'clinic', name: 'Family Care Clinic',
-    address: 'Clinic complex, 1st floor', distance: '250 m',
+    id: 11, category: 'clinic', name: 'Neo Smiles Dental Clinic',
+    address: 'Clinic complex', distance: '240 m',
     phone: '9876506001', whatsapp: '9876506001',
-    status: 'open', rating: 4.7, ratingCount: 142,
-    openHours: '9:00 AM – 1:00 PM, 5:00 PM – 9:00 PM',
-    description: 'General physician + paediatrician. Walk-in & appointments.',
-    emoji: '🏥'
-  },
-  {
-    id: 10, category: 'clinic', name: 'Dental Smile Studio',
-    address: 'Same complex, 2nd floor', distance: '250 m',
-    phone: '9876506002', whatsapp: '9876506002',
-    status: 'open', rating: 4.5, ratingCount: 78,
+    status: 'open', rating: 4.7, ratingCount: 130,
     openHours: '10:00 AM – 8:00 PM',
     description: 'Dental care for the whole family.',
     emoji: '🦷'
   },
+  {
+    id: 12, category: 'clinic', name: 'Bhimambika Clinic',
+    address: 'Near medical shops', distance: '210 m',
+    phone: '9876506002', whatsapp: '9876506002',
+    status: 'open', rating: 4.5, ratingCount: 90,
+    openHours: '9:00 AM – 1:00 PM, 5:00 PM – 9:00 PM',
+    description: 'General clinic serving the neighbourhood.',
+    emoji: '🏥'
+  },
+  {
+    id: 13, category: 'clinic', name: 'Dr. Sharma Clinic',
+    address: 'Clinic row', distance: '230 m',
+    phone: '9876506003', whatsapp: '9876506003',
+    status: 'open', rating: 4.6, ratingCount: 115,
+    openHours: '9:30 AM – 1:00 PM, 5:30 PM – 9:00 PM',
+    description: 'General physician. Walk-in & appointments.',
+    emoji: '👨‍⚕️'
+  },
+  {
+    id: 14, category: 'clinic', name: 'Dr. Tiwari Clinic',
+    address: 'Clinic row', distance: '235 m',
+    phone: '9876506004', whatsapp: '9876506004',
+    status: 'open', rating: 4.5, ratingCount: 80,
+    openHours: '10:00 AM – 1:30 PM, 5:00 PM – 8:30 PM',
+    description: 'Trusted local clinic.',
+    emoji: '🩺'
+  },
 
   // Beauty
   {
-    id: 11, category: 'beauty', name: 'Glow Beauty Parlour',
-    address: 'Lane 2, near park', distance: '350 m',
+    id: 15, category: 'beauty', name: 'Sharada Beauty Parlour',
+    address: 'Lane 2', distance: '300 m',
     phone: '9876507001', whatsapp: '9876507001',
-    status: 'open', rating: 4.6, ratingCount: 95,
+    status: 'open', rating: 4.6, ratingCount: 100,
     openHours: '10:00 AM – 8:00 PM',
     description: 'Facials, threading, waxing, bridal packages.',
     emoji: '💅'
@@ -133,62 +174,74 @@ const SHOPS = [
 
   // Haircut
   {
-    id: 12, category: 'haircut', name: 'Style Cut Salon',
-    address: 'Main road, next to tea shop', distance: '120 m',
+    id: 16, category: 'haircut', name: 'Bushra',
+    address: 'Main road', distance: '130 m',
     phone: '9876508001', whatsapp: '9876508001',
-    status: 'busy', rating: 4.4, ratingCount: 130,
+    status: 'open', rating: 4.4, ratingCount: 120,
     openHours: '9:00 AM – 9:00 PM',
     description: 'Men & kids haircut. Quick service.',
     emoji: '💇'
   },
+
+  // Optical
   {
-    id: 13, category: 'haircut', name: 'Ladies Hair Studio',
-    address: 'Opposite beauty parlour', distance: '360 m',
-    phone: '9876508002', whatsapp: '9876508002',
-    status: 'open', rating: 4.7, ratingCount: 88,
-    openHours: '10:00 AM – 7:30 PM',
-    description: 'Haircut, colour, styling, spa.',
-    emoji: '✂️'
+    id: 17, category: 'optical', name: 'Lenskart',
+    address: 'Main road', distance: '170 m',
+    phone: '9876508101', whatsapp: '9876508101',
+    status: 'open', rating: 4.5, ratingCount: 200,
+    openHours: '10:00 AM – 9:00 PM',
+    description: 'Eyewear, contact lenses, eye testing.',
+    emoji: '🥽'
   },
 
-  // Scooter
+  // Tailor
   {
-    id: 14, category: 'scooter', name: 'Quick Fix Bike Point',
-    address: 'Corner workshop', distance: '400 m',
-    phone: '9876509001', whatsapp: '9876509001',
-    status: 'open', rating: 4.5, ratingCount: 67,
-    openHours: '8:00 AM – 8:00 PM',
-    description: 'Puncture, oil change, basic repairs. Same-day service.',
-    emoji: '🛵'
+    id: 18, category: 'tailor', name: 'Hegde Tailor',
+    address: 'Near temple lane', distance: '250 m',
+    phone: '9876508201', whatsapp: '9876508201',
+    status: 'open', rating: 4.5, ratingCount: 75,
+    openHours: '9:30 AM – 8:30 PM',
+    description: 'Alterations, stitching, school uniforms & formal wear.',
+    emoji: '🧵'
+  },
+
+  // Temple
+  {
+    id: 19, category: 'temple', name: 'Venkateshwara Temple',
+    address: 'Temple road', distance: '200 m',
+    phone: '', whatsapp: '',
+    status: 'open', rating: 4.9, ratingCount: 500,
+    openHours: '6:00 AM – 12:00 PM, 4:00 PM – 8:30 PM',
+    description: 'Sri Venkateshwara Temple. Darshan timings as per schedule.',
+    emoji: '🛕'
   },
 
   // Resort
   {
-    id: 15, category: 'resort', name: 'Holiday Village Resort',
+    id: 20, category: 'resort', name: 'Holiday Village',
     address: 'End of the street, 1.8 km', distance: '1.8 km',
     phone: '9876510001', whatsapp: '9876510001',
     status: 'open', rating: 4.8, ratingCount: 412,
     openHours: '24 hours (reception)',
-    description: 'Family resort with pool, kids play area, restaurant & stay options. Perfect weekend getaway without leaving the neighbourhood.',
+    description: 'Family resort with pool, kids play area, restaurant & stay options.',
     emoji: '🏖️',
     features: ['Swimming Pool', 'Kids Zone', 'Restaurant', 'Day Outing', 'Rooms']
   },
 
   // Brewery
   {
-    id: 16, category: 'brewery', name: 'Street Side Brewery',
+    id: 21, category: 'brewery', name: 'BLR',
     address: 'Near resort, 1.6 km', distance: '1.6 km',
     phone: '9876511001', whatsapp: '9876511001',
     status: 'open', rating: 4.6, ratingCount: 278,
     openHours: '12:00 PM – 11:30 PM',
-    description: 'Craft beer, live sports, good food. Family-friendly till 9 PM. Happy hours 4–7 PM.',
+    description: 'Craft beer, live sports, good food. Family-friendly till 9 PM.',
     emoji: '🍺',
     features: ['Craft Beer', 'Live Sports', 'Food Menu', 'Happy Hours', 'Outdoor Seating']
   },
 ];
 
 const PRODUCTS = {
-  // Grocery (store 1)
   1: [
     { id: 101, category: 'Staples', name: 'Sona Masoori Rice', weight: '5 kg', mrp: 320, price: 299, stock: 40 },
     { id: 102, category: 'Staples', name: 'Aashirvaad Atta', weight: '5 kg', mrp: 280, price: 265, stock: 55 },
@@ -198,16 +251,13 @@ const PRODUCTS = {
     { id: 106, category: 'Household', name: 'Vim Dishwash Bar', weight: '150 g', mrp: 25, price: 22, stock: 60 },
     { id: 107, category: 'Personal Care', name: 'Lux Soap', weight: '100 g', mrp: 45, price: 40, stock: 70 },
     { id: 108, category: 'Snacks', name: 'Parle-G Biscuits', weight: '800 g', mrp: 70, price: 65, stock: 50 },
-    { id: 109, category: 'Beverages', name: 'Tata Tea Gold', weight: '500 g', mrp: 290, price: 275, stock: 25 },
-    { id: 110, category: 'Spices', name: 'Everest Garam Masala', weight: '100 g', mrp: 85, price: 78, stock: 35 },
   ],
   2: [
     { id: 201, category: 'Staples', name: 'India Gate Basmati', weight: '1 kg', mrp: 180, price: 165, stock: 20 },
     { id: 202, category: 'Dairy', name: 'Nandini Milk', volume: '1 L', mrp: 56, price: 54, stock: 40 },
     { id: 203, category: 'Snacks', name: 'Lays Classic', weight: '52 g', mrp: 20, price: 20, stock: 100 },
+    { id: 204, category: 'Staples', name: 'Coconut Oil', volume: '500 ml', mrp: 180, price: 165, stock: 25 },
   ],
-
-  // Vegetables
   3: [
     { id: 301, category: 'Leafy', name: 'Palak (Spinach)', weight: '1 bunch', mrp: 25, price: 20, stock: 40 },
     { id: 302, category: 'Leafy', name: 'Coriander', weight: '1 bunch', mrp: 15, price: 12, stock: 50 },
@@ -218,86 +268,93 @@ const PRODUCTS = {
     { id: 307, category: 'Vegetables', name: 'Beans', weight: '500 g', mrp: 45, price: 38, stock: 25 },
   ],
   4: [
-    { id: 401, category: 'Vegetables', name: 'Capsicum', weight: '500 g', mrp: 50, price: 42, stock: 20 },
-    { id: 402, category: 'Vegetables', name: 'Cabbage', weight: '1 pc', mrp: 30, price: 25, stock: 15 },
+    { id: 401, category: 'OTC', name: 'Crocin Advance', weight: '15 tabs', mrp: 30, price: 28, stock: 50 },
+    { id: 402, category: 'OTC', name: 'Dolo 650', weight: '15 tabs', mrp: 35, price: 32, stock: 45 },
+    { id: 403, category: 'Personal Care', name: 'Savlon Antiseptic', volume: '100 ml', mrp: 85, price: 78, stock: 20 },
   ],
-
-  // Fruits
   5: [
-    { id: 501, category: 'Fruits', name: 'Banana (Robusta)', weight: '1 dozen', mrp: 50, price: 42, stock: 30 },
-    { id: 502, category: 'Fruits', name: 'Apple (Shimla)', weight: '1 kg', mrp: 180, price: 160, stock: 25 },
-    { id: 503, category: 'Fruits', name: 'Orange', weight: '1 kg', mrp: 80, price: 70, stock: 20 },
-    { id: 504, category: 'Fruits', name: 'Pomegranate', weight: '1 kg', mrp: 160, price: 145, stock: 15 },
-    { id: 505, category: 'Cut Fruit', name: 'Mixed Fruit Bowl', weight: '300 g', mrp: 90, price: 80, stock: 12 },
+    { id: 501, category: 'OTC', name: 'Combiflam', weight: '20 tabs', mrp: 45, price: 42, stock: 25 },
+    { id: 502, category: 'OTC', name: 'Vicks VapoRub', weight: '25 g', mrp: 95, price: 88, stock: 30 },
   ],
-
-  // Medical
   6: [
-    { id: 601, category: 'OTC', name: 'Crocin Advance', weight: '15 tabs', mrp: 30, price: 28, stock: 50 },
-    { id: 602, category: 'OTC', name: 'Dolo 650', weight: '15 tabs', mrp: 35, price: 32, stock: 45 },
-    { id: 603, category: 'Personal Care', name: 'Savlon Antiseptic', volume: '100 ml', mrp: 85, price: 78, stock: 20 },
-    { id: 604, category: 'Baby', name: 'Johnson Baby Oil', volume: '100 ml', mrp: 120, price: 110, stock: 15 },
-    { id: 605, category: 'OTC', name: 'Vicks VapoRub', weight: '25 g', mrp: 95, price: 88, stock: 30 },
+    { id: 601, category: 'OTC', name: 'Crocin Advance', weight: '15 tabs', mrp: 30, price: 28, stock: 60 },
+    { id: 602, category: 'OTC', name: 'Dolo 650', weight: '15 tabs', mrp: 35, price: 32, stock: 55 },
+    { id: 603, category: 'Baby', name: 'Johnson Baby Oil', volume: '100 ml', mrp: 120, price: 110, stock: 15 },
+    { id: 604, category: 'Personal Care', name: 'Savlon Antiseptic', volume: '100 ml', mrp: 85, price: 78, stock: 25 },
   ],
   7: [
-    { id: 701, category: 'OTC', name: 'Combiflam', weight: '20 tabs', mrp: 45, price: 42, stock: 25 },
+    { id: 701, category: 'OTC', name: 'Paracetamol 500', weight: '10 tabs', mrp: 15, price: 12, stock: 40 },
   ],
-
-  // Tea
   8: [
-    { id: 801, category: 'Hot', name: 'Cutting Chai', weight: '', mrp: 15, price: 12, stock: 999 },
-    { id: 802, category: 'Hot', name: 'Filter Coffee', weight: '', mrp: 25, price: 20, stock: 999 },
+    { id: 801, category: 'Hot', name: 'Filter Coffee', weight: '', mrp: 25, price: 20, stock: 999 },
+    { id: 802, category: 'Hot', name: 'Cutting Chai', weight: '', mrp: 15, price: 12, stock: 999 },
     { id: 803, category: 'Snacks', name: 'Bun Maska', weight: '1 pc', mrp: 40, price: 35, stock: 20 },
     { id: 804, category: 'Snacks', name: 'Samosa', weight: '2 pcs', mrp: 30, price: 25, stock: 30 },
-    { id: 805, category: 'Snacks', name: 'Vada Pav', weight: '1 pc', mrp: 25, price: 20, stock: 25 },
+  ],
+  9: [
+    { id: 901, category: 'Sweets', name: 'Gulab Jamun (6 pcs)', weight: '', mrp: 120, price: 110, stock: 25 },
+    { id: 902, category: 'Sweets', name: 'Rasgulla (6 pcs)', weight: '', mrp: 100, price: 90, stock: 20 },
+    { id: 903, category: 'Namkeen', name: 'Mixture', weight: '250 g', mrp: 80, price: 70, stock: 30 },
+    { id: 904, category: 'Sweets', name: 'Kaju Katli (250 g)', weight: '250 g', mrp: 350, price: 320, stock: 15 },
+  ],
+  10: [
+    { id: 1001, category: 'Bread', name: 'White Bread', weight: '400 g', mrp: 40, price: 35, stock: 40 },
+    { id: 1002, category: 'Bread', name: 'Brown Bread', weight: '400 g', mrp: 45, price: 40, stock: 25 },
+    { id: 1003, category: 'Snacks', name: 'Veg Puff', weight: '1 pc', mrp: 25, price: 20, stock: 50 },
+    { id: 1004, category: 'Cakes', name: 'Chocolate Pastry', weight: '1 pc', mrp: 60, price: 55, stock: 20 },
   ],
 };
 
 const SERVICES = {
-  // Clinic
-  9: [
-    { id: 901, name: 'General Consultation', duration: 15, price: 400, description: 'GP visit' },
-    { id: 902, name: 'Paediatric Consultation', duration: 20, price: 500, description: 'For children' },
-    { id: 903, name: 'Follow-up Visit', duration: 10, price: 250, description: 'Within 7 days' },
-  ],
-  10: [
-    { id: 1001, name: 'Dental Check-up', duration: 20, price: 350, description: 'Full oral exam' },
-    { id: 1002, name: 'Scaling & Cleaning', duration: 45, price: 1200, description: 'Professional cleaning' },
-    { id: 1003, name: 'Tooth Filling', duration: 30, price: 1500, description: 'Starting price' },
-  ],
-
-  // Beauty
   11: [
-    { id: 1101, name: 'Threading (Eyebrows)', duration: 15, price: 40, description: '' },
-    { id: 1102, name: 'Facial – Basic', duration: 45, price: 499, description: 'Cleanup + massage' },
-    { id: 1103, name: 'Full Arms Waxing', duration: 30, price: 350, description: '' },
-    { id: 1104, name: 'Bridal Package', duration: 180, price: 4999, description: 'Full day package' },
+    { id: 1101, name: 'Dental Check-up', duration: 20, price: 350, description: 'Full oral exam' },
+    { id: 1102, name: 'Scaling & Cleaning', duration: 45, price: 1200, description: 'Professional cleaning' },
+    { id: 1103, name: 'Tooth Filling', duration: 30, price: 1500, description: 'Starting price' },
   ],
-
-  // Haircut
   12: [
-    { id: 1201, name: 'Men Haircut', duration: 25, price: 150, description: 'Includes wash' },
-    { id: 1202, name: 'Kids Haircut', duration: 20, price: 120, description: 'Under 12 years' },
-    { id: 1203, name: 'Beard Trim', duration: 15, price: 80, description: '' },
+    { id: 1201, name: 'General Consultation', duration: 15, price: 400, description: 'GP visit' },
+    { id: 1202, name: 'Follow-up Visit', duration: 10, price: 250, description: 'Within 7 days' },
   ],
   13: [
-    { id: 1301, name: 'Ladies Haircut', duration: 40, price: 450, description: '' },
-    { id: 1302, name: 'Hair Colour (Root)', duration: 60, price: 1200, description: 'Starting' },
-    { id: 1303, name: 'Hair Spa', duration: 60, price: 999, description: '' },
+    { id: 1301, name: 'General Consultation', duration: 15, price: 450, description: 'GP visit' },
+    { id: 1302, name: 'Paediatric Consultation', duration: 20, price: 500, description: 'For children' },
   ],
-
-  // Scooter
   14: [
-    { id: 1401, name: 'Puncture Repair', duration: 30, price: 80, description: 'Tube or tubeless' },
-    { id: 1402, name: 'Oil Change', duration: 20, price: 350, description: 'Engine oil + filter check' },
-    { id: 1403, name: 'Basic Service', duration: 60, price: 499, description: 'Chain, brakes, tuning' },
-    { id: 1404, name: 'Emergency Pickup', duration: 0, price: 150, description: 'Within 2 km' },
+    { id: 1401, name: 'General Consultation', duration: 15, price: 400, description: 'GP visit' },
+  ],
+  15: [
+    { id: 1501, name: 'Threading (Eyebrows)', duration: 15, price: 40, description: '' },
+    { id: 1502, name: 'Facial – Basic', duration: 45, price: 499, description: 'Cleanup + massage' },
+    { id: 1503, name: 'Full Arms Waxing', duration: 30, price: 350, description: '' },
+    { id: 1504, name: 'Bridal Package', duration: 180, price: 4999, description: 'Full day package' },
+  ],
+  16: [
+    { id: 1601, name: 'Men Haircut', duration: 25, price: 150, description: 'Includes wash' },
+    { id: 1602, name: 'Kids Haircut', duration: 20, price: 120, description: 'Under 12 years' },
+    { id: 1603, name: 'Beard Trim', duration: 15, price: 80, description: '' },
+  ],
+  17: [
+    { id: 1701, name: 'Eye Test', duration: 20, price: 0, description: 'Free eye testing' },
+    { id: 1702, name: 'Frame Consultation', duration: 15, price: 0, description: 'Help choosing frames' },
+    { id: 1703, name: 'Contact Lens Fitting', duration: 20, price: 200, description: 'Fitting + guidance' },
+  ],
+  18: [
+    { id: 1801, name: 'Alteration (Simple)', duration: 0, price: 100, description: 'Hem / take-in' },
+    { id: 1802, name: 'Shirt Stitching', duration: 0, price: 450, description: 'Starting price' },
+    { id: 1803, name: 'School Uniform', duration: 0, price: 600, description: 'Per set' },
+    { id: 1804, name: 'Formal Trouser', duration: 0, price: 550, description: 'Starting price' },
   ],
 };
 
-// Venue special content
 const VENUE_DETAILS = {
-  15: { // Resort
+  19: {
+    packages: [
+      { id: 't1', name: 'Darshan Info', price: 0, desc: 'Check current darshan timings' },
+      { id: 't2', name: 'Special Pooja Enquiry', price: 0, desc: 'Contact temple office' },
+    ],
+    highlights: ['Morning & evening darshan', 'Prasadam available', 'Festival celebrations', 'Quiet neighbourhood temple']
+  },
+  20: {
     packages: [
       { id: 'r1', name: 'Day Outing (Adult)', price: 899, desc: 'Pool + lunch + kids zone' },
       { id: 'r2', name: 'Day Outing (Child)', price: 599, desc: 'Under 12 years' },
@@ -306,14 +363,14 @@ const VENUE_DETAILS = {
     ],
     highlights: ['Large swimming pool', 'Kids play area & trampoline', 'Multi-cuisine restaurant', 'Indoor games', 'Ample parking']
   },
-  16: { // Brewery
+  21: {
     packages: [
       { id: 'b1', name: 'Happy Hour Pitcher', price: 699, desc: '4–7 PM, selected beers' },
       { id: 'b2', name: 'Craft Beer Flight', price: 449, desc: '4 × 150 ml tasting' },
       { id: 'b3', name: 'Starters Platter', price: 599, desc: 'Shares for 2–3' },
       { id: 'b4', name: 'Table Reservation', price: 0, desc: 'Free – just book your slot' },
     ],
-    highlights: ['6–8 rotating craft beers', 'Live football & cricket', 'Outdoor beer garden', 'Family seating till 9 PM', 'Good music volume control']
+    highlights: ['Craft beers', 'Live football & cricket', 'Outdoor seating', 'Family seating till 9 PM']
   }
 };
 
