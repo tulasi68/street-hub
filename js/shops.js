@@ -1,0 +1,428 @@
+/**
+ * Shop list, shop detail, catalogue, services, venues
+ */
+const Shops = {
+  showCategory(catId) {
+    const cat = CATEGORIES.find(c => c.id === catId);
+    const shops = getShopsByCategory(catId);
+    const app = document.getElementById('app');
+    UI.renderBottomNav('home');
+
+    app.innerHTML = `
+      <div class="flex-between mb-12">
+        ${UI.backButton("App.showHome()")}
+        <h2 style="font-size:1.1rem; margin:0;">${cat.emoji} ${cat.label}</h2>
+        <span style="width:60px"></span>
+      </div>
+
+      ${shops.length === 0 ? '<div class="empty">No shops in this category yet.</div>' :
+        shops.map(s => `
+          <div class="card shop-card" onclick="Shops.openShop(${s.id})">
+            <div class="shop-img">${s.emoji}</div>
+            <div class="shop-info">
+              <h3>${s.name}</h3>
+              <div class="shop-meta">${s.distance} · ${s.address}</div>
+              <div class="shop-tags">
+                ${UI.statusBadge(s.status)}
+                <span class="badge">★ ${s.rating} (${s.ratingCount})</span>
+              </div>
+            </div>
+          </div>
+        `).join('')
+      }
+    `;
+  },
+
+  openShop(shopId) {
+    const shop = getShop(shopId);
+    if (!shop) return;
+    State.selectedShop = shop;
+
+    const cat = CATEGORIES.find(c => c.id === shop.category);
+    if (cat.type === 'product') {
+      this.showProductCatalogue(shop);
+    } else if (cat.type === 'service') {
+      this.showServiceList(shop);
+    } else {
+      this.showVenue(shop);
+    }
+  },
+
+  showProductCatalogue(shop) {
+    const products = getProducts(shop.id);
+    const categories = ['All', ...new Set(products.map(p => p.category).filter(Boolean))];
+    let filter = 'All';
+
+    const app = document.getElementById('app');
+    UI.renderBottomNav('home');
+
+    const renderList = () => {
+      const filtered = filter === 'All' ? products : products.filter(p => p.category === filter);
+      app.innerHTML = `
+        <div class="flex-between mb-12">
+          ${UI.backButton(`Shops.showCategory('${shop.category}')`)}
+          <div style="text-align:center; flex:1;">
+            <strong>${shop.name}</strong>
+            <div class="text-muted" style="font-size:0.75rem;">${shop.distance} · ${UI.statusBadge(shop.status)}</div>
+          </div>
+          <button class="btn btn-ghost btn-sm" onclick="Shops.callShop(${shop.id})">📞</button>
+        </div>
+
+        <div class="chips">
+          ${categories.map(c => `
+            <span class="chip ${c === filter ? 'active' : ''}" data-cat="${c}">${c}</span>
+          `).join('')}
+        </div>
+
+        <div class="card" style="padding: 4px 16px;">
+          ${filtered.length === 0 ? '<div class="empty">No items in this category</div>' :
+            filtered.map(p => `
+              <div class="product-item">
+                <div class="product-info">
+                  <h4>${p.name}</h4>
+                  <div class="meta">${[p.weight, p.volume].filter(Boolean).join(' · ') || p.category || ''}</div>
+                  <div>
+                    <span class="price">${UI.formatPrice(p.price)}</span>
+                    ${p.mrp && p.mrp > p.price ? `<span class="mrp">${UI.formatPrice(p.mrp)}</span>` : ''}
+                  </div>
+                </div>
+                <button class="btn btn-primary btn-sm" onclick='Shops.addProduct(${JSON.stringify(p).replace(/'/g, "&#39;")}, ${shop.id}, "${shop.name.replace(/"/g, '&quot;')}")'>+ Add</button>
+              </div>
+            `).join('')
+          }
+        </div>
+
+        ${State.cartCount() > 0 ? `
+          <div class="cart-bar" onclick="Cart.show()">
+            <span>${State.cartCount()} items</span>
+            <span>${UI.formatPrice(State.cartTotal())} · View Cart →</span>
+          </div>
+        ` : ''}
+      `;
+
+      // chip handlers
+      app.querySelectorAll('.chip').forEach(el => {
+        el.addEventListener('click', () => {
+          filter = el.dataset.cat;
+          renderList();
+        });
+      });
+    };
+
+    renderList();
+  },
+
+  addProduct(product, shopId, shopName) {
+    State.addToCart(product, shopId, shopName, 1);
+    // re-render to update cart bar if needed
+    if (State.selectedShop) this.showProductCatalogue(State.selectedShop);
+  },
+
+  showServiceList(shop) {
+    const services = getServices(shop.id);
+    const app = document.getElementById('app');
+    UI.renderBottomNav('home');
+
+    app.innerHTML = `
+      <div class="flex-between mb-12">
+        ${UI.backButton(`Shops.showCategory('${shop.category}')`)}
+        <div style="text-align:center; flex:1;">
+          <strong>${shop.name}</strong>
+          <div class="text-muted" style="font-size:0.75rem;">${shop.distance}</div>
+        </div>
+        <button class="btn btn-ghost btn-sm" onclick="Shops.callShop(${shop.id})">📞</button>
+      </div>
+
+      <div class="card">
+        <p class="text-muted" style="margin-bottom:12px;">${shop.description}</p>
+        <div class="shop-tags" style="margin-bottom:8px;">
+          ${UI.statusBadge(shop.status)}
+          <span class="badge">★ ${shop.rating}</span>
+          <span class="badge">${shop.openHours}</span>
+        </div>
+      </div>
+
+      <div class="section-title">Services</div>
+      <div class="card" style="padding: 4px 16px;">
+        ${services.map(s => `
+          <div class="service-item">
+            <div class="service-info">
+              <h4>${s.name}</h4>
+              <div class="meta">${s.duration ? s.duration + ' min' : ''} ${s.description ? '· ' + s.description : ''}</div>
+              <div class="price">${s.price > 0 ? UI.formatPrice(s.price) : 'Free / On request'}</div>
+            </div>
+            <button class="btn btn-primary btn-sm" onclick='Shops.bookService(${JSON.stringify(s).replace(/'/g, "&#39;")}, ${shop.id})'>Book</button>
+          </div>
+        `).join('')}
+      </div>
+
+      <div class="card">
+        <button class="btn btn-outline btn-block" onclick="Shops.whatsappShop(${shop.id})">💬 WhatsApp the shop</button>
+        <button class="btn btn-outline btn-block" onclick="Shops.callShop(${shop.id})">📞 Call now</button>
+      </div>
+    `;
+  },
+
+  bookService(service, shopId) {
+    const shop = getShop(shopId);
+    const app = document.getElementById('app');
+
+    app.innerHTML = `
+      <div class="flex-between mb-12">
+        ${UI.backButton(`Shops.openShop(${shopId})`)}
+        <h2 style="font-size:1.1rem; margin:0;">Book Service</h2>
+        <span style="width:60px"></span>
+      </div>
+
+      <div class="card">
+        <h3>${service.name}</h3>
+        <p class="text-muted">${shop.name}</p>
+        <p style="margin-top:8px;">${service.duration ? service.duration + ' minutes · ' : ''}${service.price > 0 ? UI.formatPrice(service.price) : 'Price on request'}</p>
+      </div>
+
+      <div class="card">
+        <div class="form-group">
+          <label>Preferred time</label>
+          <select id="book-time" class="form-control">
+            <option>As soon as possible / Walk-in</option>
+            <option>Today – Afternoon</option>
+            <option>Today – Evening</option>
+            <option>Tomorrow – Morning</option>
+            <option>Tomorrow – Afternoon</option>
+            <option>Choose specific slot later</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Notes (optional)</label>
+          <input type="text" id="book-notes" class="form-control" placeholder="Any special request..." />
+        </div>
+        <div class="form-group">
+          <label>Your name</label>
+          <input type="text" id="book-name" class="form-control" value="${State.user?.name || ''}" placeholder="Name" />
+        </div>
+        <div class="form-group">
+          <label>Mobile</label>
+          <input type="tel" id="book-mobile" class="form-control" value="${State.user?.mobile || ''}" placeholder="10-digit mobile" maxlength="10" />
+        </div>
+      </div>
+
+      <button class="btn btn-success btn-block" onclick='Shops.confirmBooking(${JSON.stringify(service).replace(/'/g, "&#39;")}, ${shopId})'>Confirm Booking</button>
+      <button class="btn btn-outline btn-block" onclick="Shops.whatsappShop(${shopId})">Or message on WhatsApp</button>
+    `;
+  },
+
+  confirmBooking(service, shopId) {
+    const shop = getShop(shopId);
+    const name = document.getElementById('book-name').value.trim() || 'Guest';
+    const mobile = document.getElementById('book-mobile').value.trim();
+    const time = document.getElementById('book-time').value;
+    const notes = document.getElementById('book-notes').value.trim();
+
+    if (!mobile || !/^[6-9]\d{9}$/.test(mobile)) {
+      UI.toast('Enter a valid 10-digit mobile');
+      return;
+    }
+
+    const booking = {
+      id: 'B' + Date.now().toString().slice(-6),
+      service,
+      shopId,
+      shopName: shop.name,
+      name,
+      mobile,
+      time,
+      notes,
+      status: 'confirmed',
+      createdAt: new Date().toISOString()
+    };
+
+    State.addBooking(booking);
+    if (!State.user) State.setUser({ name, mobile });
+
+    const app = document.getElementById('app');
+    app.innerHTML = `
+      <div class="card" style="text-align:center; padding: 28px 16px;">
+        <div style="font-size:3rem;">✅</div>
+        <h2 style="margin:12px 0;">Booking Confirmed</h2>
+        <p style="font-size:1.1rem; font-weight:600;">${booking.id}</p>
+        <p class="text-muted" style="margin:8px 0;">${service.name} at ${shop.name}</p>
+        <p class="text-muted">${time}</p>
+        <p style="margin-top:16px; font-size:0.9rem;">The shop may call or message you to confirm the exact slot.</p>
+        <button class="btn btn-primary btn-block" style="margin-top:20px;" onclick="Orders.show()">View My Bookings</button>
+        <button class="btn btn-outline btn-block" onclick="App.showHome()">Back to Home</button>
+      </div>
+    `;
+  },
+
+  showVenue(shop) {
+    const details = getVenueDetails(shop.id);
+    const app = document.getElementById('app');
+    UI.renderBottomNav('home');
+
+    app.innerHTML = `
+      <div class="flex-between mb-12">
+        ${UI.backButton(`Shops.showCategory('${shop.category}')`)}
+        <div style="text-align:center; flex:1;">
+          <strong>${shop.name}</strong>
+          <div class="text-muted" style="font-size:0.75rem;">${shop.distance}</div>
+        </div>
+        <button class="btn btn-ghost btn-sm" onclick="Shops.callShop(${shop.id})">📞</button>
+      </div>
+
+      <div class="card" style="text-align:center; padding: 20px;">
+        <div style="font-size:3rem; margin-bottom:8px;">${shop.emoji}</div>
+        <h2>${shop.name}</h2>
+        <p class="text-muted" style="margin:8px 0;">${shop.description}</p>
+        <div class="shop-tags" style="justify-content:center; margin-top:10px;">
+          ${UI.statusBadge(shop.status)}
+          <span class="badge">★ ${shop.rating} (${shop.ratingCount})</span>
+        </div>
+      </div>
+
+      ${details ? `
+        <div class="section-title">Highlights</div>
+        <div class="card">
+          <ul style="padding-left:18px; font-size:0.9rem;">
+            ${details.highlights.map(h => `<li style="margin-bottom:6px;">${h}</li>`).join('')}
+          </ul>
+        </div>
+
+        <div class="section-title">Packages & Options</div>
+        <div class="card" style="padding:4px 16px;">
+          ${details.packages.map(p => `
+            <div class="service-item">
+              <div class="service-info">
+                <h4>${p.name}</h4>
+                <div class="meta">${p.desc}</div>
+                <div class="price">${p.price > 0 ? UI.formatPrice(p.price) : 'Free'}</div>
+              </div>
+              <button class="btn btn-primary btn-sm" onclick='Shops.bookVenue(${JSON.stringify(p).replace(/'/g, "&#39;")}, ${shop.id})'>
+                ${p.price === 0 ? 'Reserve' : 'Book'}
+              </button>
+            </div>
+          `).join('')}
+        </div>
+      ` : ''}
+
+      <div class="card">
+        <p class="text-muted" style="margin-bottom:10px;">${shop.openHours}</p>
+        <button class="btn btn-primary btn-block" onclick="Shops.whatsappShop(${shop.id})">💬 WhatsApp for availability</button>
+        <button class="btn btn-outline btn-block" onclick="Shops.callShop(${shop.id})">📞 Call Reception</button>
+        <button class="btn btn-outline btn-block" onclick="window.open('https://maps.google.com/?q=${encodeURIComponent(shop.address + " Bangalore")}', '_blank')">🗺️ Directions</button>
+      </div>
+    `;
+  },
+
+  bookVenue(pkg, shopId) {
+    const shop = getShop(shopId);
+    const app = document.getElementById('app');
+
+    app.innerHTML = `
+      <div class="flex-between mb-12">
+        ${UI.backButton(`Shops.openShop(${shopId})`)}
+        <h2 style="font-size:1.1rem; margin:0;">${pkg.price === 0 ? 'Reserve' : 'Book'}</h2>
+        <span style="width:60px"></span>
+      </div>
+
+      <div class="card">
+        <h3>${pkg.name}</h3>
+        <p class="text-muted">${shop.name}</p>
+        <p style="margin-top:6px;">${pkg.desc}</p>
+        <p class="price" style="margin-top:8px; font-size:1.1rem;">${pkg.price > 0 ? UI.formatPrice(pkg.price) : 'No charge to reserve'}</p>
+      </div>
+
+      <div class="card">
+        <div class="form-group">
+          <label>Date preference</label>
+          <select id="venue-date" class="form-control">
+            <option>Today</option>
+            <option>Tomorrow</option>
+            <option>This weekend</option>
+            <option>Next week</option>
+            <option>Flexible – call me</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Number of people</label>
+          <input type="number" id="venue-pax" class="form-control" value="2" min="1" max="20" />
+        </div>
+        <div class="form-group">
+          <label>Your name</label>
+          <input type="text" id="venue-name" class="form-control" value="${State.user?.name || ''}" />
+        </div>
+        <div class="form-group">
+          <label>Mobile</label>
+          <input type="tel" id="venue-mobile" class="form-control" value="${State.user?.mobile || ''}" maxlength="10" />
+        </div>
+        <div class="form-group">
+          <label>Notes</label>
+          <input type="text" id="venue-notes" class="form-control" placeholder="Any special request..." />
+        </div>
+      </div>
+
+      <button class="btn btn-success btn-block" onclick='Shops.confirmVenue(${JSON.stringify(pkg).replace(/'/g, "&#39;")}, ${shopId})'>
+        Confirm ${pkg.price === 0 ? 'Reservation' : 'Booking Request'}
+      </button>
+    `;
+  },
+
+  confirmVenue(pkg, shopId) {
+    const shop = getShop(shopId);
+    const name = document.getElementById('venue-name').value.trim() || 'Guest';
+    const mobile = document.getElementById('venue-mobile').value.trim();
+    const date = document.getElementById('venue-date').value;
+    const pax = document.getElementById('venue-pax').value;
+    const notes = document.getElementById('venue-notes').value.trim();
+
+    if (!mobile || !/^[6-9]\d{9}$/.test(mobile)) {
+      UI.toast('Enter a valid mobile number');
+      return;
+    }
+
+    const booking = {
+      id: 'V' + Date.now().toString().slice(-6),
+      package: pkg,
+      shopId,
+      shopName: shop.name,
+      name, mobile, date, pax, notes,
+      status: 'confirmed',
+      createdAt: new Date().toISOString(),
+      type: 'venue'
+    };
+
+    State.addBooking(booking);
+    if (!State.user) State.setUser({ name, mobile });
+
+    document.getElementById('app').innerHTML = `
+      <div class="card" style="text-align:center; padding:28px 16px;">
+        <div style="font-size:3rem;">🎉</div>
+        <h2 style="margin:12px 0;">Request Sent!</h2>
+        <p style="font-weight:600;">${booking.id}</p>
+        <p class="text-muted" style="margin:8px 0;">${pkg.name} · ${shop.name}</p>
+        <p class="text-muted">${date} · ${pax} people</p>
+        <p style="margin-top:16px; font-size:0.9rem;">The venue will confirm availability shortly via call or WhatsApp.</p>
+        <button class="btn btn-primary btn-block" style="margin-top:20px;" onclick="Orders.show()">My Bookings</button>
+        <button class="btn btn-outline btn-block" onclick="App.showHome()">Home</button>
+      </div>
+    `;
+  },
+
+  callShop(shopId) {
+    const shop = getShop(shopId);
+    if (shop?.phone) {
+      window.location.href = `tel:+91${shop.phone}`;
+    } else {
+      UI.toast('Phone number not available');
+    }
+  },
+
+  whatsappShop(shopId) {
+    const shop = getShop(shopId);
+    if (shop?.whatsapp) {
+      const text = encodeURIComponent(`Hi, I found you on StreetHub. I have a query.`);
+      window.open(`https://wa.me/91${shop.whatsapp}?text=${text}`, '_blank');
+    } else {
+      UI.toast('WhatsApp not available');
+    }
+  }
+};
