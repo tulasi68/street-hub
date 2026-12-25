@@ -1,0 +1,56 @@
+# StreetHub — community marketplace
+
+StreetHub is a mobile-first marketplace for a closed residential community.
+
+## Product model
+
+- **Residents:** browse published stores, add items to a cart, place a separate order per store, pay the vendor directly using the vendor's UPI ID/payment link, and contact vendors by call, WhatsApp or in-app chat after ordering.
+- **Vendors:** one account and one active mobile number can manage multiple assigned stores. Each store has its own catalogue, announcement, payment settings and open/closed status.
+- **Admin:** approve accounts, maintain store types, create/delete stores, assign vendor access, and import the fixed apartment/tower/flat whitelist.
+
+## Data ownership
+
+- Vendor working catalogues, draft store settings and backups stay in that vendor's browser local storage.
+- Vendors explicitly publish a snapshot. Residents see the last published catalogue; unpublished edits remain private.
+- Vendor backup/restore is manual and the vendor's responsibility.
+- Shared data is limited to account records, store directory, published catalogue snapshots, orders and in-app messages.
+- Stock is informational only; placing an order does not deduct it.
+- A closed store remains browseable but does not accept orders.
+- Vendor deletion removes the vendor's shared stores, orders and messages. Copies already saved on resident devices cannot be remotely erased.
+
+## Cloudflare resources created
+
+A D1 database named `street-hub` has been created in the connected Cloudflare account, in the APAC region, and the initial migration has been applied.
+
+- Database ID: `288a02eb-dae7-4a7f-9997-e0e38862cf1d`
+- Worker name: `street-hub-community`
+- Static assets are served by the same Worker.
+
+## Required secrets before sign-in can work
+
+Set these as Worker secrets/variables in Cloudflare (never commit them to Git):
+
+- `SESSION_SECRET`: a long random secret (32+ random bytes).
+- `ADMIN_PHONE`: your 10-digit Indian mobile number used for the first admin login.
+- `TWILIO_ACCOUNT_SID`
+- `TWILIO_AUTH_TOKEN`
+- `TWILIO_VERIFY_SERVICE_SID`
+
+The OTP flow deliberately fails closed until Twilio Verify is configured. The first successful OTP login from `ADMIN_PHONE` creates the single admin account. All other registrations require an apartment/tower/flat entry and remain pending until admin approval.
+
+## Deploy
+
+This repository uses Wrangler and Workers Static Assets. From a trusted development environment with Wrangler 4 installed and authenticated to the correct Cloudflare account:
+
+1. Configure the Worker secrets above in Cloudflare.
+2. Confirm the D1 binding in `wrangler.jsonc`.
+3. Run `npx wrangler deploy`.
+4. Import the apartment whitelist from the admin dashboard using a CSV with headers `apartment,tower,flat`.
+
+Do not deploy until the required secrets are configured. The migration is already applied to the connected D1 database; do not blindly re-run it against the same database.
+
+## Validation
+
+- Browser portal and Worker JavaScript syntax checked.
+- D1 migration applied successfully; tables and seeded store types created.
+- End-to-end OTP, registration, approval, vendor publishing, ordering, payment hand-off and messaging still require a live configured Worker and test accounts.
