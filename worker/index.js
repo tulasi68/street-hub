@@ -306,6 +306,24 @@ export default {
       return json({ok:true,messageId:mid});
     }
    }
+   if(path==="/api/profile/phone/start" && method==="POST") {
+    const b=await body(req),phone=String(b.phone||"");
+    if(!phoneOK(phone))return fail("Enter a valid 10-digit Indian mobile number");
+    const taken=await env.DB.prepare("SELECT id FROM users WHERE phone=?").bind(phone).first();
+    if(taken)return fail("That mobile number is already registered",409);
+    await twilio(env,"/Verifications",{To:"+91"+phone,Channel:"sms"});
+    return json({ok:true});
+   }
+   if(path==="/api/profile/phone/verify" && method==="POST") {
+    const b=await body(req),phone=String(b.phone||""),code=String(b.code||"");
+    if(!phoneOK(phone)||!/^\\d{4,10}$/.test(code))return fail("Enter the new number and OTP");
+    const taken=await env.DB.prepare("SELECT id FROM users WHERE phone=? AND id!=?").bind(phone,user.id).first();
+    if(taken)return fail("That mobile number is already registered",409);
+    const v=await twilio(env,"/VerificationCheck",{To:"+91"+phone,Code:code});
+    if(v.status!=="approved")return fail("OTP is incorrect or expired",401);
+    await env.DB.prepare("UPDATE users SET phone=?,updated_at=? WHERE id=?").bind(phone,now(),user.id).run();
+    return json({ok:true});
+   }
    if(path==="/api/push/subscribe" && method==="POST") {
     const b=await body(req); if(!b.subscription?.endpoint) return fail("Invalid push subscription");
     await env.DB.prepare("INSERT INTO push_subscriptions(id,user_id,endpoint,subscription_json) VALUES(?,?,?,?) ON CONFLICT(user_id,endpoint) DO UPDATE SET subscription_json=excluded.subscription_json").bind(id(),user.id,b.subscription.endpoint,JSON.stringify(b.subscription)).run();
