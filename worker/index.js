@@ -234,12 +234,13 @@ export default {
     const b=await body(req);
     if(method==="PUT" && !action) {
       const announcement=String(b.announcement||"").trim();
-      const upi=String(b.payment?.upiId||"").trim(),link=String(b.payment?.paymentLink||"").trim();
+      const upi=String(b.payment?.upiId||"").trim(),link=String(b.payment?.paymentLink||"").trim(),qr=String(b.payment?.qrData||"");
       if(announcement.length>280||announcement.split("\n").length>4)return fail("Announcement must be four lines or fewer and at most 280 characters");
       if(link&&!/^https:\/\//i.test(link))return fail("Payment link must use HTTPS");
       if(upi&&!/^[A-Za-z0-9._-]{2,100}@[A-Za-z0-9.-]{2,64}$/.test(upi))return fail("Enter a valid UPI ID");
+      if(qr&&(!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(qr)||qr.length>210000))return fail("QR image must be PNG, JPG or WebP and under 150 KB");
       await env.DB.prepare("UPDATE stores SET name=?,category_id=?,address=?,announcement=?,announcement_expires_at=?,fulfil_delivery=?,fulfil_pickup=?,payment_upi=?,payment_link=?,payment_qr_data=?,updated_at=? WHERE id=?")
-       .bind(String(b.name||store.name).slice(0,100),String(b.categoryId||store.category_id),String(b.address||"").slice(0,250),announcement,b.announcementExpiresAt||null,b.fulfilment?.delivery?1:0,b.fulfilment?.pickup?1:0,upi,link,String(b.payment?.qrData||""),now(),sid).run();
+       .bind(String(b.name||store.name).slice(0,100),String(b.categoryId||store.category_id),String(b.address||"").slice(0,250),announcement,b.announcementExpiresAt||null,b.fulfilment?.delivery?1:0,b.fulfilment?.pickup?1:0,upi,link,qr,now(),sid).run();
       return json({ok:true});
     }
     if(method==="POST" && action==="publish") {
