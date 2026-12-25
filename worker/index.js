@@ -64,10 +64,10 @@ export default {
     const b=await body(req), phone=String(b.phone||""), role=b.role==="vendor"?"vendor":b.role==="admin"?"admin":"resident";
     if(!phoneOK(phone)) return fail("Enter a valid 10-digit Indian mobile number");
     const isAdminPhone=phone===String(env.ADMIN_PHONE||"");
-    if(role==="admin" && (!isAdminPhone || !env.ADMIN_ACCESS_CODE || String(b.adminCode||"")!==String(env.ADMIN_ACCESS_CODE))) return fail("Admin phone or admin access code is incorrect",401);
+    if(role==="admin" && (!isAdminPhone || !(env.ADMIN_ACCESS_CODE||env.AUTH_TEST_CODE) || String(b.adminCode||"")!==String(env.ADMIN_ACCESS_CODE||env.AUTH_TEST_CODE))) return fail("Admin phone or admin access code is incorrect",401);
     if(isAdminPhone && role!=="admin") return fail("This mobile number is reserved for the Admin account",403);
     let user=await env.DB.prepare("SELECT * FROM users WHERE phone=?").bind(phone).first();
-    if(user && user.role==="admin" && (!isAdminPhone || String(b.adminCode||"")!==String(env.ADMIN_ACCESS_CODE||""))) return fail("Admin access code is incorrect",401);
+    if(user && user.role==="admin" && (!isAdminPhone || String(b.adminCode||"")!==String(env.ADMIN_ACCESS_CODE||env.AUTH_TEST_CODE||""))) return fail("Admin access code is incorrect",401);
     if(!user) {
       if(role==="admin") {
         const uid=id(); await env.DB.prepare("INSERT INTO users(id,phone,name,role,status) VALUES(?,?,?,'admin','approved')").bind(uid,phone,String(b.name||"Administrator").slice(0,80)).run();
