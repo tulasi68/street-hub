@@ -69,7 +69,7 @@ export default {
    if (method==="POST" && path==="/api/auth/start") {
     const b=await body(req), phone=String(b.phone||"");
     if(!phoneOK(phone)) return fail("Enter a valid 10-digit Indian mobile number");
-    const testMode=env.AUTH_TEST_MODE==="true" && phone===String(env.ADMIN_PHONE||"") && !!env.AUTH_TEST_CODE;
+    const testMode=env.AUTH_TEST_MODE==="true" && !!env.AUTH_TEST_CODE && (phone===String(env.ADMIN_PHONE||"") || phone===String(env.TEST_VENDOR_PHONE||""));
     if(testMode) return json({ok:true,testMode:true,message:"Temporary test access enabled"});
     await twilio(env,"/Verifications",{To:"+91"+phone,Channel:"sms"});
     return json({ok:true,message:"OTP sent"});
@@ -77,9 +77,10 @@ export default {
    if (method==="POST" && path==="/api/auth/verify") {
     const b=await body(req), phone=String(b.phone||""), code=String(b.code||"");
     if(!phoneOK(phone)||!/^\d{4,10}$/.test(code)) return fail("Enter a valid mobile number and OTP");
-    const testMode=env.AUTH_TEST_MODE==="true" && phone===String(env.ADMIN_PHONE||"") && !!env.AUTH_TEST_CODE;
+    const testMode=env.AUTH_TEST_MODE==="true" && !!env.AUTH_TEST_CODE && (phone===String(env.ADMIN_PHONE||"") || phone===String(env.TEST_VENDOR_PHONE||""));
     if(testMode) {
       if(code!==String(env.AUTH_TEST_CODE)) return fail("Temporary test access code is incorrect",401);
+      if(phone===String(env.TEST_VENDOR_PHONE||"") && phone!==String(env.ADMIN_PHONE||"") && b.role!=="vendor") return fail("Use Vendor as the account type for the configured vendor test number");
     } else {
       const v=await twilio(env,"/VerificationCheck",{To:"+91"+phone,Code:code});
       if(v.status!=="approved") return fail("OTP is incorrect or expired",401);
