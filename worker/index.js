@@ -80,7 +80,17 @@ export default {
           if(!unit) return fail("Select a valid apartment, tower and flat",403);
           unitId=Number(b.unitId);
         }
-        await env.DB.prepare("INSERT INTO users(id,phone,name,role,unit_id,status) VALUES(?,?,?,?,?,'pending')").bind(id(),phone,name,role,unitId).run();
+        if(role==="vendor") {
+          const storeName=String(b.storeName||"").trim(),categoryId=String(b.categoryId||"");
+          if(!storeName||storeName.length>100||!categoryId) return fail("Enter a store name and choose a store type");
+          const category=await env.DB.prepare("SELECT id FROM store_categories WHERE id=? AND active=1").bind(categoryId).first();
+          if(!category) return fail("Choose a valid store type");
+        }
+        const uid=id();
+        await env.DB.prepare("INSERT INTO users(id,phone,name,role,unit_id,status) VALUES(?,?,?,?,?,'pending')").bind(uid,phone,name,role,unitId).run();
+        if(role==="vendor") {
+          await env.DB.prepare("INSERT INTO vendor_store_requests(id,vendor_id,store_name,category_id) VALUES(?,?,?,?)").bind(id(),uid,String(b.storeName).trim(),String(b.categoryId)).run();
+        }
       }
       user=await env.DB.prepare("SELECT * FROM users WHERE phone=?").bind(phone).first();
     } else if(user.role!=="admin" && role!==user.role) {
@@ -141,6 +151,22 @@ export default {
     const r=await env.DB.prepare("UPDATE store_categories SET active=0 WHERE id=?").bind(categoryMatch[1]).run();
     return json({ok:true,changes:r.meta.changes});
    }
+   if(admin && path==="/api/admin/vendors" && method==="POST") {
+    const b=await body(req),name=String(b.name||"").trim(),phone=String(b.phone||""),storeName=String(b.storeName||"").trim(),categoryId=String(b.categoryId||"");
+    if(!name||name.length>80) return fail("Vendor name must contain 1 to 80 characters");
+    if(!phoneOK(phone)) return fail("Enter a valid 10-digit Indian mobile number");
+    if(!storeName||storeName.length>100) return fail("Store name must contain 1 to 100 characters");
+    const category=await env.DB.prepare("SELECT id FROM store_categories WHERE id=? AND active=1").bind(categoryId).first();
+    if(!category) return fail("Choose a valid store type");
+    const existing=await env.DB.prepare("SELECT id FROM users WHERE phone=?").bind(phone).first();
+    if(existing) return fail("That mobile number is already registered",409);
+    const vendorId=id(),storeId=id();
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO users(id,phone,name,role,unit_id,status) VALUES(?,?,?,'vendor',NULL,'approved')").bind(vendorId,phone,name),
+      env.DB.prepare("INSERT INTO stores(id,vendor_id,name,category_id,address) VALUES(?,?,?,?,?)").bind(storeId,vendorId,storeName,categoryId,"")
+    ]);
+    return json({ok:true,vendorId,storeId,status:"approved"});
+   }
    if(admin && path==="/api/admin/stores" && method==="POST") {
     const b=await body(req); if(!b.name||!b.categoryId) return fail("Store name and type required");
     const vendor= b.vendorPhone ? await env.DB.prepare("SELECT id FROM users WHERE phone=? AND role='vendor' AND status='approved'").bind(String(b.vendorPhone)).first() : null;
@@ -156,7 +182,7 @@ export default {
    }
    if(admin && path==="/api/admin/requests" && method==="GET") {
     const users=await env.DB.prepare("SELECT id,phone,name,role,unit_id,status,created_at FROM users WHERE status='pending' ORDER BY created_at").all();
-    const requests=await env.DB.prepare("SELECT r.*,u.phone,u.name FROM vendor_store_requests r JOIN users u ON u.id=r.vendor_id WHERE r.status='pending' ORDER BY r.created_at").all();
+    const requests=await env.DB.prepare("SELECT r.*,u.phone,u.name,c.name AS category_name FROM vendor_store_requests r JOIN users u ON u.id=r.vendor_id JOIN store_categories c ON c.id=r.category_id WHERE r.status='pending' ORDER BY r.created_at").all();
     return json({users:users.results,storeRequests:requests.results});
    }
 
@@ -189,11 +215,19 @@ export default {
     const request=await env.DB.prepare("SELECT * FROM vendor_store_requests WHERE id=? AND status='pending'").bind(String(b.requestId||"")).first();
     if(!request) return fail("Request not found",404);
     if(status==="approved") {
-      if(!request.requested_store_id) return fail("This request does not identify an existing store; create and assign the store from the admin dashboard");
-      const target=await env.DB.prepare("SELECT vendor_id FROM stores WHERE id=?").bind(request.requested_store_id).first();
-      if(!target || target.vendor_id) return fail("That store is no longer available",409);
-      await env.DB.prepare("UPDATE stores SET vendor_id=?,updated_at=? WHERE id=?").bind(request.vendor_id,now(),request.requested_store_id).run();
+      if(request.requested_store_id) {
+        const target=await env.DB.prepare("SELECT vendor_id FROM stores WHERE id=?").bind(request.requested_store_id).first();
+        if(!target || target.vendor_id) return fail("That store is no longer available",409);
+        await env.DB.prepare("UPDATE stores SET vendor_id=?,updated_at=? WHERE id=?").bind(request.vendor_id,now(),request.requested_store_id).run();
+      } else {
+        const storeName=String(request.store_name||"").trim();
+        if(!storeName||!request.category_id) return fail("Vendor application is missing its store details");
+        const storeId=id();
+        await env.DB.prepare("INSERT INTO stores(id,vendor_id,name,category_id,address) VALUES(?,?,?,?,?)").bind(storeId,request.vendor_id,storeName,request.category_id,String(request.address||"")).run();
+      }
       await env.DB.prepare("UPDATE users SET status='approved',updated_at=? WHERE id=? AND role='vendor'").bind(now(),request.vendor_id).run();
+    } else {
+      await env.DB.prepare("UPDATE users SET status='rejected',updated_at=? WHERE id=? AND role='vendor' AND status='pending'").bind(now(),request.vendor_id).run();
     }
     await env.DB.prepare("UPDATE vendor_store_requests SET status=? WHERE id=?").bind(status,request.id).run();
     return json({ok:true});
