@@ -96,6 +96,18 @@ export default {
     } else if(user.role!=="admin" && role!==user.role) {
       return fail("This mobile number is already registered as "+user.role+". Sign in using that account type.",409);
     }
+    if(user && user.role==="vendor" && user.status==="pending") {
+      const storeName=String(b.storeName||"").trim(),categoryId=String(b.categoryId||"");
+      if(!storeName||storeName.length>100||!categoryId) return fail("Enter a store name and choose a store type");
+      const category=await env.DB.prepare("SELECT id FROM store_categories WHERE id=? AND active=1").bind(categoryId).first();
+      if(!category) return fail("Choose a valid store type");
+      const pendingRequest=await env.DB.prepare("SELECT id FROM vendor_store_requests WHERE vendor_id=? AND status='pending' ORDER BY created_at DESC LIMIT 1").bind(user.id).first();
+      if(pendingRequest) {
+        await env.DB.prepare("UPDATE vendor_store_requests SET store_name=?,category_id=? WHERE id=?").bind(storeName,categoryId,pendingRequest.id).run();
+      } else {
+        await env.DB.prepare("INSERT INTO vendor_store_requests(id,vendor_id,store_name,category_id) VALUES(?,?,?,?)").bind(id(),user.id,storeName,categoryId).run();
+      }
+    }
     if(!user) return fail("Could not create account",500);
     if(user.status!=="approved") return json({ok:true,pending:true,role:user.role,message:"Your registration is awaiting admin approval"});
     const token=await sign({uid:user.id,exp:Date.now()+30*86400000},env.SESSION_SECRET);
