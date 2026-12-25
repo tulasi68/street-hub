@@ -233,13 +233,25 @@ export default {
     if(!store) return fail("Store not found",404);
     const b=await body(req);
     if(method==="PUT" && !action) {
+      const announcement=String(b.announcement||"").trim();
+      const upi=String(b.payment?.upiId||"").trim(),link=String(b.payment?.paymentLink||"").trim();
+      if(announcement.length>280||announcement.split("\n").length>4)return fail("Announcement must be four lines or fewer and at most 280 characters");
+      if(link&&!/^https:\/\//i.test(link))return fail("Payment link must use HTTPS");
+      if(upi&&!/^[A-Za-z0-9._-]{2,100}@[A-Za-z0-9.-]{2,64}$/.test(upi))return fail("Enter a valid UPI ID");
       await env.DB.prepare("UPDATE stores SET name=?,category_id=?,address=?,announcement=?,announcement_expires_at=?,fulfil_delivery=?,fulfil_pickup=?,payment_upi=?,payment_link=?,payment_qr_data=?,updated_at=? WHERE id=?")
-       .bind(String(b.name||store.name),String(b.categoryId||store.category_id),String(b.address||""),String(b.announcement||"").split("\n").slice(0,4).join("\n"),b.announcementExpiresAt||null,b.fulfilment?.delivery?1:0,b.fulfilment?.pickup?1:0,String(b.payment?.upiId||""),String(b.payment?.paymentLink||""),String(b.payment?.qrData||""),now(),sid).run();
+       .bind(String(b.name||store.name).slice(0,100),String(b.categoryId||store.category_id),String(b.address||"").slice(0,250),announcement,b.announcementExpiresAt||null,b.fulfilment?.delivery?1:0,b.fulfilment?.pickup?1:0,upi,link,String(b.payment?.qrData||""),now(),sid).run();
       return json({ok:true});
     }
     if(method==="POST" && action==="publish") {
-      if(!Array.isArray(b.catalogue)) return fail("Catalogue must be an array");
-      await env.DB.prepare("UPDATE stores SET published_json=?,published_at=?,updated_at=? WHERE id=?").bind(JSON.stringify(b.catalogue),now(),now(),sid).run();
+      if(!Array.isArray(b.catalogue)||b.catalogue.length>500) return fail("Catalogue must contain no more than 500 products");
+      const seen=new Set(),catalogue=[];
+      for(const item of b.catalogue){
+        const pid=String(item?.id||""),name=String(item?.name||"").trim(),price=Number(item?.price);
+        if(!pid||pid.length>80||seen.has(pid)||!name||name.length>120||!Number.isFinite(price)||price<0)return fail("Each product needs a unique ID, a name and a valid non-negative price");
+        seen.add(pid);
+        catalogue.push({id:pid,name,category:String(item.category||"").slice(0,60),weight:String(item.weight||"").slice(0,40),price,mrp:Math.max(price,Number(item.mrp)||price),stock:Math.max(0,Math.floor(Number(item.stock)||0))});
+      }
+      await env.DB.prepare("UPDATE stores SET published_json=?,published_at=?,updated_at=? WHERE id=?").bind(JSON.stringify(catalogue),now(),now(),sid).run();
       return json({ok:true,publishedAt:now()});
     }
     if(method==="POST" && action==="status") {
@@ -263,6 +275,8 @@ export default {
     if(fulfilment==="pickup"&&!store.fulfil_pickup) return fail("Pickup is not offered by this store");
     const payment=String(b.paymentMethod||"cash_pickup");
     if(!["upi","payment_link","cash_delivery","cash_pickup"].includes(payment)) return fail("Invalid payment method");
+    if(payment==="upi"&&!store.payment_upi)return fail("This store has not configured UPI payment");
+    if(payment==="payment_link"&&!store.payment_link)return fail("This store has not configured a payment link");
     if(payment==="cash_delivery"&&fulfilment!=="delivery" || payment==="cash_pickup"&&fulfilment!=="pickup") return fail("Cash payment option does not match fulfilment");
     const total=items.reduce((s,x)=>s+x.lineTotal,0), oid=id();
     const unit=await env.DB.prepare("SELECT apartment,tower,flat FROM units WHERE id=?").bind(user.unit_id).first();
@@ -273,10 +287,10 @@ export default {
    }
    if(path==="/api/orders" && method==="GET") {
     const q=user.role==="vendor"
-      ? await env.DB.prepare("SELECT * FROM orders WHERE vendor_id=? ORDER BY created_at DESC").bind(user.id).all()
+      ? await env.DB.prepare("SELECT o.*,s.name AS store_name FROM orders o JOIN stores s ON s.id=o.store_id WHERE o.vendor_id=? ORDER BY o.created_at DESC").bind(user.id).all()
       : user.role==="admin"
-      ? await env.DB.prepare("SELECT * FROM orders ORDER BY created_at DESC LIMIT 500").all()
-      : await env.DB.prepare("SELECT * FROM orders WHERE resident_id=? ORDER BY created_at DESC").bind(user.id).all();
+      ? await env.DB.prepare("SELECT o.*,s.name AS store_name FROM orders o JOIN stores s ON s.id=o.store_id ORDER BY o.created_at DESC LIMIT 500").all()
+      : await env.DB.prepare("SELECT o.*,s.name AS store_name FROM orders o JOIN stores s ON s.id=o.store_id WHERE o.resident_id=? ORDER BY o.created_at DESC").bind(user.id).all();
     return json({orders:q.results.map(o=>({...o,items:JSON.parse(o.items_json),resident:user.role==="vendor"||user.role==="admin"?JSON.parse(o.resident_snapshot_json):undefined}))});
    }
    const orderMatch=path.match(/^\/api\/orders\/([^/]+)$/);
