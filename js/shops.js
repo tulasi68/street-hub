@@ -65,7 +65,7 @@ const Shops = {
             <strong>${shop.name}</strong>
             <div class="text-muted" style="font-size:0.75rem;">${shop.distance} · ${UI.statusBadge(shop.status)}</div>
           </div>
-          <button class="btn btn-ghost btn-sm" onclick="Shops.callShop(${shop.id})">📞</button>
+          <button class="btn btn-ghost btn-sm" onclick="Chat.open(${shop.id})" title="Chat">💬</button>
         </div>
 
         <div class="chips">
@@ -92,6 +92,11 @@ const Shops = {
           }
         </div>
 
+        <div class="card">
+          <button class="btn btn-primary btn-block" onclick="Chat.open(${shop.id})">💬 Chat with shop – type what you need</button>
+          <p class="text-muted" style="font-size:0.75rem; margin-top:8px; text-align:center;">No catalogue item? Just message the shopkeeper.</p>
+        </div>
+
         ${State.cartCount() > 0 ? `
           <div class="cart-bar" onclick="Cart.show()">
             <span>${State.cartCount()} items</span>
@@ -100,7 +105,6 @@ const Shops = {
         ` : ''}
       `;
 
-      // chip handlers
       app.querySelectorAll('.chip').forEach(el => {
         el.addEventListener('click', () => {
           filter = el.dataset.cat;
@@ -114,7 +118,6 @@ const Shops = {
 
   addProduct(product, shopId, shopName) {
     State.addToCart(product, shopId, shopName, 1);
-    // re-render to update cart bar if needed
     if (State.selectedShop) this.showProductCatalogue(State.selectedShop);
   },
 
@@ -130,7 +133,7 @@ const Shops = {
           <strong>${shop.name}</strong>
           <div class="text-muted" style="font-size:0.75rem;">${shop.distance}</div>
         </div>
-        <button class="btn btn-ghost btn-sm" onclick="Shops.callShop(${shop.id})">📞</button>
+        <button class="btn btn-ghost btn-sm" onclick="Chat.open(${shop.id})" title="Chat">💬</button>
       </div>
 
       <div class="card">
@@ -157,7 +160,8 @@ const Shops = {
       </div>
 
       <div class="card">
-        <button class="btn btn-outline btn-block" onclick="Shops.whatsappShop(${shop.id})">💬 WhatsApp the shop</button>
+        <button class="btn btn-primary btn-block" onclick="Chat.open(${shop.id})">💬 Chat with shop</button>
+        <button class="btn btn-outline btn-block" onclick="Shops.whatsappShop(${shop.id})">WhatsApp</button>
         <button class="btn btn-outline btn-block" onclick="Shops.callShop(${shop.id})">📞 Call now</button>
       </div>
     `;
@@ -207,7 +211,7 @@ const Shops = {
       </div>
 
       <button class="btn btn-success btn-block" onclick='Shops.confirmBooking(${JSON.stringify(service).replace(/'/g, "&#39;")}, ${shopId})'>Confirm Booking</button>
-      <button class="btn btn-outline btn-block" onclick="Shops.whatsappShop(${shopId})">Or message on WhatsApp</button>
+      <button class="btn btn-outline btn-block" onclick="Chat.open(${shopId})">Or chat with shop</button>
     `;
   },
 
@@ -266,7 +270,7 @@ const Shops = {
           <strong>${shop.name}</strong>
           <div class="text-muted" style="font-size:0.75rem;">${shop.distance}</div>
         </div>
-        <button class="btn btn-ghost btn-sm" onclick="Shops.callShop(${shop.id})">📞</button>
+        <button class="btn btn-ghost btn-sm" onclick="Chat.open(${shop.id})" title="Chat">💬</button>
       </div>
 
       <div class="card" style="text-align:center; padding: 20px;">
@@ -306,7 +310,8 @@ const Shops = {
 
       <div class="card">
         <p class="text-muted" style="margin-bottom:10px;">${shop.openHours}</p>
-        <button class="btn btn-primary btn-block" onclick="Shops.whatsappShop(${shop.id})">💬 WhatsApp for availability</button>
+        <button class="btn btn-primary btn-block" onclick="Chat.open(${shop.id})">💬 Chat with shop</button>
+        <button class="btn btn-outline btn-block" onclick="Shops.whatsappShop(${shop.id})">WhatsApp for availability</button>
         <button class="btn btn-outline btn-block" onclick="Shops.callShop(${shop.id})">📞 Call Reception</button>
         <button class="btn btn-outline btn-block" onclick="window.open('https://maps.google.com/?q=${encodeURIComponent(shop.address + " Bangalore")}', '_blank')">🗺️ Directions</button>
       </div>
