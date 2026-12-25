@@ -7,7 +7,7 @@ const Vendor = {
   all() { try { return JSON.parse(localStorage.getItem(this.key) || '{}'); } catch (_) { return {}; } },
   saveAll(data) { localStorage.setItem(this.key, JSON.stringify(data)); },
   record(shopId) { return this.all()[String(shopId)] || null; },
-  shop(shop) { const r=this.record(shop.id); return r ? {...shop,...(r.shop||{}), announcement:r.announcement||''} : shop; },
+  shop(shop) { const r=this.record(shop.id); if (!r) return shop; const merged={...shop,...(r.shop||{}),announcement:r.announcement||''}; if (merged.paymentLink && !/^https:\/\//i.test(merged.paymentLink)) merged.paymentLink=''; return merged; },
   products(shopId) { const r=this.record(shopId); return r && Array.isArray(r.products) ? r.products : (PRODUCTS[shopId] || []); },
   setRecord(shopId, patch) {
     const all=this.all(), old=all[String(shopId)] || {};
