@@ -88,8 +88,13 @@ const Portal = {
     await this.refresh();
     if(this.user.role==='admin')return this.admin();
     if(this.user.role==='vendor')return this.vendorHome();
-    const q=this.stores;
-    this.shell('<div class="page-head"><div><h2>StreetHub</h2><p class="text-muted">Stores in your community</p></div><button class="btn btn-outline btn-sm" onclick="Portal.go(\'profile\')">My profile</button></div><input class="form-control" id="store-search" placeholder="Search stores or products" oninput="Portal.filterStores()"><div id="store-list">'+this.storeCards(q)+'</div>','home');
+    const categoryTiles=this.categories.map(c=>'<div class="cat-item" onclick="Portal.filterCategory(\''+this.esc(c.id)+'\')"><span class="emoji">'+this.esc(c.emoji||'🏪')+'</span><span class="label">'+this.esc(c.name)+'</span></div>').join('');
+    this.shell('<section class="card" style="background:linear-gradient(135deg,#0f766e 0%,#0d9488 100%);color:white;border:0;padding:20px"><h2 style="color:white;margin-bottom:5px">Welcome to StreetHub 👋</h2><p style="opacity:.92">Discover and support the shops around your neighbourhood.</p></section><div class="section-title">What do you need?</div><div class="category-grid">'+categoryTiles+'</div><div class="section-title"><span>Nearby shops</span><span class="text-muted">'+this.stores.length+' shops</span></div><input class="form-control" id="store-search" placeholder="Search shops and services" oninput="Portal.filterStores()"><div id="store-list">'+this.storeCards(this.stores)+'</div>','home');
+  },
+  filterCategory(id){
+    const input=document.getElementById('store-search');if(!input)return;
+    input.value=this.categoryName(id);this.filterStores();
+    document.getElementById('store-list')?.scrollIntoView({behavior:'smooth',block:'start'});
   },
   storeCards(rows){
     if(!rows.length)return '<div class="empty">No stores have published their catalogue yet.</div>';
