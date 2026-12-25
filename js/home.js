@@ -36,10 +36,11 @@ const Home = {
       <div class="chips">
         <span class="chip active" onclick="Home.quickSearch('milk')">Milk</span>
         <span class="chip" onclick="Home.quickSearch('tomato')">Tomatoes</span>
-        <span class="chip" onclick="Home.quickSearch('chai')">Chai</span>
-        <span class="chip" onclick="Home.quickSearch('haircut')">Haircut</span>
-        <span class="chip" onclick="Home.quickSearch('pool')">Pool / Resort</span>
-        <span class="chip" onclick="Home.quickSearch('beer')">Brewery</span>
+        <span class="chip" onclick="Home.quickSearch('apollo')">Apollo</span>
+        <span class="chip" onclick="Home.quickSearch('malgudi')">Malgudi</span>
+        <span class="chip" onclick="Home.quickSearch('bikaner')">Bikaner</span>
+        <span class="chip" onclick="Home.quickSearch('holiday')">Holiday Village</span>
+        <span class="chip" onclick="Home.quickSearch('lenskart')">Lenskart</span>
       </div>
 
       <div class="section-title">Nearby & Open</div>
