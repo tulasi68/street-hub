@@ -177,6 +177,15 @@ export default {
     return json({users:users.results,storeRequests:requests.results});
    }
 
+   if(admin && path==="/api/admin/stores" && method==="GET") {
+    const rows=await env.DB.prepare("SELECT s.id,s.name,s.category_id,c.name AS category_name,s.vendor_id,v.phone AS vendor_phone FROM stores s LEFT JOIN store_categories c ON c.id=s.category_id LEFT JOIN users v ON v.id=s.vendor_id ORDER BY s.name").all();
+    return json({stores:rows.results});
+   }
+   if(admin && path==="/api/admin/users" && method==="GET") {
+    const rows=await env.DB.prepare("SELECT u.id,u.phone,u.name,u.role,u.status,u.unit_id,u.created_at,un.apartment,un.tower,un.flat FROM users u LEFT JOIN units un ON un.id=u.unit_id ORDER BY u.created_at DESC LIMIT 1000").all();
+    return json({users:rows.results});
+   }
+
    if(admin && path==="/api/admin/assign-vendor" && method==="POST") {
     const b=await body(req);
     const vendor=await env.DB.prepare("SELECT id FROM users WHERE phone=? AND role='vendor' AND status='approved'").bind(String(b.vendorPhone||"")).first();
