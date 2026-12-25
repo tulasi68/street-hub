@@ -74,15 +74,13 @@ export default {
       } else {
         const name=String(b.name||"").trim();
         if(!name || name.length>80) return fail("Enter your name");
-        const unit=await env.DB.prepare("SELECT id FROM units WHERE id=?").bind(Number(b.unitId)).first();
-        if(!unit) return fail("Select a valid apartment, tower and flat",403);
-        const uid=id();
-        await env.DB.prepare("INSERT INTO users(id,phone,name,role,unit_id,status) VALUES(?,?,?,?,?,'pending')").bind(uid,phone,name,role,Number(b.unitId)).run();
-        if(role==="vendor" && b.storeId) {
-          const target=await env.DB.prepare("SELECT id,vendor_id FROM stores WHERE id=?").bind(String(b.storeId)).first();
-          if(!target || target.vendor_id) return fail("That store is not available for vendor assignment",409);
-          await env.DB.prepare("INSERT INTO vendor_store_requests(id,vendor_id,requested_store_id) VALUES(?,?,?)").bind(id(),uid,target.id).run();
+        let unitId=null;
+        if(role==="resident") {
+          const unit=await env.DB.prepare("SELECT id FROM units WHERE id=?").bind(Number(b.unitId)).first();
+          if(!unit) return fail("Select a valid apartment, tower and flat",403);
+          unitId=Number(b.unitId);
         }
+        await env.DB.prepare("INSERT INTO users(id,phone,name,role,unit_id,status) VALUES(?,?,?,?,?,'pending')").bind(id(),phone,name,role,unitId).run();
       }
       user=await env.DB.prepare("SELECT * FROM users WHERE phone=?").bind(phone).first();
     } else if(user.role!=="admin" && role!==user.role) {
