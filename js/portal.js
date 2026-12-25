@@ -55,7 +55,23 @@ const Portal = {
   async authRegistration(phone){
     this.pendingPhone=phone;
     const app=document.getElementById('app');
-    app.innerHTML='<section class="card"><h2>Complete your StreetHub sign-in</h2><p>No OTP or SMS is used.</p><div class="form-group"><label>Your name</label><input id="auth-name" class="form-control" placeholder="Full name"></div><div class="form-group"><label>Account type</label><select id="auth-role" class="form-control" onchange="Portal.toggleVendorJoin()"><option value="resident">Resident / Buyer</option><option value="vendor">Vendor</option><option value="admin">Admin</option></select></div><div id="auth-admin-group" class="form-group" style="display:none"><label>Admin access code</label><input id="auth-admin-code" type="password" class="form-control" autocomplete="current-password" placeholder="Admin-only passcode"></div><div id="auth-unit-group" class="form-group"><label>Apartment · Tower · Flat</label><select id="auth-unit" class="form-control"><option value="">Choose your home</option>'+this.units.map(u=>'<option value="'+u.id+'">'+this.esc(u.apartment)+' · '+this.esc(u.tower)+' · '+this.esc(u.flat)+'</option>').join('')+'</select></div><div id="auth-vendor-group" style="display:none"><p class="text-muted">No apartment or flat details are required. Admin approval is needed before you can use your vendor account.</p><div class="form-group"><label>Store type</label><select id="auth-vendor-category" class="form-control"><option value="">Choose store type</option>'+this.categories.map(c=>'<option value="'+this.esc(c.id)+'">'+this.esc(c.name)+'</option>').join('')+'</select></div><div class="form-group"><label>Store name</label><input id="auth-vendor-store" class="form-control" maxlength="100" placeholder="Name of your shop"></div></div><button class="btn btn-primary btn-block" onclick="Portal.verifyAuth()">Continue & register</button><button class="btn btn-outline btn-block" onclick="Portal.authScreen()">Back</button></section>';
+    app.innerHTML='<section class="card"><h2>Complete your StreetHub sign-in</h2><p>No OTP or SMS is used.</p><div class="form-group"><label>Your name</label><input id="auth-name" class="form-control" placeholder="Full name"></div><div class="form-group"><label>Account type</label><select id="auth-role" class="form-control" onchange="Portal.toggleVendorJoin()"><option value="resident">Resident / Buyer</option><option value="vendor">Vendor</option><option value="admin">Admin</option></select></div><div id="auth-admin-group" class="form-group" style="display:none"><label>Admin access code</label><input id="auth-admin-code" type="password" class="form-control" autocomplete="current-password" placeholder="Admin-only passcode"></div><div id="auth-unit-group"><div class="form-group"><label>Apartment</label><select id="auth-apartment" class="form-control" onchange="Portal.updateTowerOptions()"><option value="">Choose apartment</option>'+[...new Set(this.units.map(u=>u.apartment))].sort().map(a=>'<option value="'+this.esc(a)+'">'+this.esc(a)+'</option>').join('')+'</select></div><div class="form-group"><label>Tower</label><select id="auth-tower" class="form-control" onchange="Portal.updateFlatOptions()" disabled><option value="">Choose tower</option></select></div><div class="form-group"><label>Apartment number</label><select id="auth-unit" class="form-control" disabled><option value="">Choose flat number</option></select></div></div><div id="auth-vendor-group" style="display:none"><p class="text-muted">No apartment or flat details are required. Admin approval is needed before you can use your vendor account.</p><div class="form-group"><label>Store type</label><select id="auth-vendor-category" class="form-control"><option value="">Choose store type</option>'+this.categories.map(c=>'<option value="'+this.esc(c.id)+'">'+this.esc(c.name)+'</option>').join('')+'</select></div><div class="form-group"><label>Store name</label><input id="auth-vendor-store" class="form-control" maxlength="100" placeholder="Name of your shop"></div></div><button class="btn btn-primary btn-block" onclick="Portal.verifyAuth()">Continue & register</button><button class="btn btn-outline btn-block" onclick="Portal.authScreen()">Back</button></section>';
+  },
+  updateTowerOptions(){
+    const apartment=document.getElementById('auth-apartment')?.value||'';
+    const towerSelect=document.getElementById('auth-tower'),flatSelect=document.getElementById('auth-unit');
+    if(!towerSelect||!flatSelect)return;
+    const towers=[...new Set(this.units.filter(u=>u.apartment===apartment).map(u=>u.tower))].sort();
+    towerSelect.innerHTML='<option value="">Choose tower</option>'+towers.map(t=>'<option value="'+this.esc(t)+'">'+this.esc(t)+'</option>').join('');
+    towerSelect.disabled=!apartment||!towers.length;
+    flatSelect.innerHTML='<option value="">Choose flat number</option>';flatSelect.disabled=true;
+  },
+  updateFlatOptions(){
+    const apartment=document.getElementById('auth-apartment')?.value||'',tower=document.getElementById('auth-tower')?.value||'';
+    const flatSelect=document.getElementById('auth-unit');if(!flatSelect)return;
+    const flats=this.units.filter(u=>u.apartment===apartment&&u.tower===tower).sort((a,b)=>a.flat.localeCompare(b.flat,undefined,{numeric:true}));
+    flatSelect.innerHTML='<option value="">Choose flat number</option>'+flats.map(u=>'<option value="'+u.id+'">'+this.esc(u.flat)+'</option>').join('');
+    flatSelect.disabled=!apartment||!tower||!flats.length;
   },
   toggleVendorJoin(){
     const role=document.getElementById('auth-role').value;
@@ -70,7 +86,7 @@ const Portal = {
     const role=document.getElementById('auth-role').value,unitId=document.getElementById('auth-unit').value;
     const storeName=document.getElementById('auth-vendor-store')?.value.trim()||'';
     const categoryId=document.getElementById('auth-vendor-category')?.value||'';
-    if(!name||(role==='resident'&&!unitId)){this.toast(role==='resident'?'Enter your name and select your apartment, tower and flat':'Enter your name');return;}
+    if(!name||(role==='resident'&&(!document.getElementById('auth-apartment')?.value||!document.getElementById('auth-tower')?.value||!unitId))){this.toast(role==='resident'?'Enter your name and select your apartment, tower and flat':'Enter your name');return;}
     if(role==='vendor'&&(!storeName||!categoryId)){this.toast('Enter your store name and choose a store type');return;}
     if(role==='admin'&&!adminCode){this.toast('Enter the Admin access code');return;}
     
