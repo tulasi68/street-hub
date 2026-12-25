@@ -42,7 +42,7 @@ async function requireUser(req, env, roles = []) {
   return u;
 }
 const storePublic = s => ({
-  id:s.id,name:s.name,categoryId:s.category_id,address:s.address,isOpen:!!s.is_open,
+  id:s.id,name:s.name,categoryId:s.category_id,address:s.address,phone:s.phone||'',openingHours:s.opening_hours||'',description:s.description||'',isOpen:!!s.is_open,
   announcement:s.announcement,announcementExpiresAt:s.announcement_expires_at,
   fulfilment:{delivery:!!s.fulfil_delivery,pickup:!!s.fulfil_pickup},
   payment:{upiId:s.payment_upi,paymentLink:s.payment_link,qrData:s.payment_qr_data},
@@ -136,7 +136,7 @@ export default {
     return json({categories:rows.results});
    }
    if(method==="GET" && path==="/api/stores") {
-    const rows=await env.DB.prepare("SELECT s.* FROM stores s JOIN users v ON v.id=s.vendor_id WHERE v.status='approved' AND s.published_json IS NOT NULL ORDER BY s.name").all();
+    const rows=await env.DB.prepare("SELECT s.* FROM stores s LEFT JOIN users v ON v.id=s.vendor_id WHERE s.vendor_id IS NULL OR (v.status='approved' AND s.published_json IS NOT NULL) ORDER BY s.name").all();
     return json({stores:rows.results.map(storePublic)});
    }
    const admin=await requireUser(req,env,["admin"]);
@@ -199,7 +199,7 @@ export default {
    }
 
    if(admin && path==="/api/admin/stores" && method==="GET") {
-    const rows=await env.DB.prepare("SELECT s.id,s.name,s.category_id,c.name AS category_name,s.vendor_id,v.phone AS vendor_phone FROM stores s LEFT JOIN store_categories c ON c.id=s.category_id LEFT JOIN users v ON v.id=s.vendor_id ORDER BY s.name").all();
+    const rows=await env.DB.prepare("SELECT s.id,s.name,s.category_id,c.name AS category_name,s.vendor_id,v.phone AS vendor_phone,s.address,s.phone,s.opening_hours,s.description,s.is_open FROM stores s LEFT JOIN store_categories c ON c.id=s.category_id LEFT JOIN users v ON v.id=s.vendor_id ORDER BY s.name").all();
     return json({stores:rows.results});
    }
    if(admin && path==="/api/admin/users" && method==="GET") {
@@ -207,6 +207,19 @@ export default {
     return json({users:rows.results});
    }
 
+   const adminStoreMatch=path.match(/^\/api\/admin\/stores\/([^/]+)$/);
+   if(admin && adminStoreMatch && method==="PUT") {
+    const b=await body(req),name=String(b.name||"").trim(),categoryId=String(b.categoryId||"");
+    const address=String(b.address||"").trim().slice(0,250),phone=String(b.phone||"").trim(),openingHours=String(b.openingHours||"").trim().slice(0,100),description=String(b.description||"").trim().slice(0,500);
+    if(!name||name.length>100)return fail("Store name must contain 1 to 100 characters");
+    const category=await env.DB.prepare("SELECT id FROM store_categories WHERE id=? AND active=1").bind(categoryId).first();
+    if(!category)return fail("Choose a valid store type");
+    if(phone&&!phoneOK(phone))return fail("Enter a valid 10-digit Indian mobile number or leave the phone blank");
+    const result=await env.DB.prepare("UPDATE stores SET name=?,category_id=?,address=?,phone=?,opening_hours=?,description=?,is_open=?,updated_at=? WHERE id=?")
+     .bind(name,categoryId,address,phone,openingHours,description,b.isOpen?1:0,now(),adminStoreMatch[1]).run();
+    if(!result.meta.changes)return fail("Store not found",404);
+    return json({ok:true});
+   }
    if(admin && path==="/api/admin/assign-vendor" && method==="POST") {
     const b=await body(req);
     const vendor=await env.DB.prepare("SELECT id FROM users WHERE phone=? AND role='vendor' AND status='approved'").bind(String(b.vendorPhone||"")).first();
