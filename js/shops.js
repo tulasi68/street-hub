@@ -68,7 +68,7 @@ const Shops = {
           <button class="btn btn-ghost btn-sm" onclick="Chat.open(${shop.id})" title="Chat">💬</button>
         </div>
 
-        ${shop.announcement ? '<div class="card" style="white-space:pre-line;"><strong>Today\'s update</strong><div>' + shop.announcement + '</div></div>' : ''}
+        ${shop.announcement ? '<div class="card" style="white-space:pre-line;"><strong>Today\'s update</strong><div>' + Vendor.escape(shop.announcement) + '</div></div>' : ''}
         <div class="chips">
           ${categories.map(c => `
             <span class="chip ${c === filter ? 'active' : ''}" data-cat="${c}">${c}</span>
