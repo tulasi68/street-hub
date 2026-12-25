@@ -102,8 +102,19 @@ export default {
     return json({ok:true,user:{id:user.id,phone:user.phone,name:user.name,role:user.role}},200,setCookie(token));
    }
    const me=await currentUser(req,env);
-   if(method==="GET" && path==="/api/me") return me?json({user:me}):fail("Not signed in",401);
+   if(method==="GET" && path==="/api/me") {
+    if(!me) return fail("Not signed in",401);
+    const unit=me.unit_id?await env.DB.prepare("SELECT apartment,tower,flat FROM units WHERE id=?").bind(me.unit_id).first():null;
+    return json({user:{...me,...(unit||{})}});
+   }
    if(method==="POST" && path==="/api/auth/logout") return json({ok:true},200,{"set-cookie":"sh_session=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0"});
+   if(method==="PUT" && path==="/api/profile") {
+    const u=await requireUser(req,env,["resident","vendor","admin"]);if(!u)return fail("Not signed in",401);
+    const b=await body(req),name=String(b.name||"").trim();
+    if(!name||name.length>80)return fail("Name must contain 1 to 80 characters");
+    await env.DB.prepare("UPDATE users SET name=?,updated_at=? WHERE id=?").bind(name,now(),u.id).run();
+    return json({ok:true,name});
+   }
    if(method==="GET" && path==="/api/units") {
     const rows=await env.DB.prepare("SELECT id,apartment,tower,flat FROM units ORDER BY apartment,tower,flat").all();
     return json({units:rows.results});
@@ -127,6 +138,18 @@ export default {
     const b=await body(req); if(!b.id||!b.name) return fail("Category id and name required");
     await env.DB.prepare("INSERT INTO store_categories(id,name,emoji,active) VALUES(?,?,?,1) ON CONFLICT(id) DO UPDATE SET name=excluded.name,emoji=excluded.emoji,active=1").bind(String(b.id),String(b.name),String(b.emoji||"🏪")).run();
     return json({ok:true});
+   }
+   const categoryMatch=path.match(/^\/api\/admin\/categories\/([^/]+)$/);
+   if(admin && categoryMatch && method==="PATCH") {
+    const b=await body(req);if(!String(b.name||"").trim())return fail("Category name required");
+    const r=await env.DB.prepare("UPDATE store_categories SET name=? WHERE id=? AND active=1").bind(String(b.name).trim(),categoryMatch[1]).run();
+    return json({ok:true,changes:r.meta.changes});
+   }
+   if(admin && categoryMatch && method==="DELETE") {
+    const used=await env.DB.prepare("SELECT id FROM stores WHERE category_id=? LIMIT 1").bind(categoryMatch[1]).first();
+    if(used)return fail("This store type is in use. Change the store types first.",409);
+    const r=await env.DB.prepare("UPDATE store_categories SET active=0 WHERE id=?").bind(categoryMatch[1]).run();
+    return json({ok:true,changes:r.meta.changes});
    }
    if(admin && path==="/api/admin/stores" && method==="POST") {
     const b=await body(req); if(!b.name||!b.categoryId) return fail("Store name and type required");
@@ -276,10 +299,8 @@ export default {
     if(method==="POST") {
       const b=await body(req), recipient=user.role==="vendor"?String(b.residentId||""):store.vendor_id;
       if(!recipient||!String(b.body||"").trim()) return fail("Message and recipient required");
-      if(user.role==="resident") {
-        const order=await env.DB.prepare("SELECT id FROM orders WHERE store_id=? AND resident_id=? LIMIT 1").bind(store.id,user.id).first();
-        if(!order) return fail("Place an order before starting in-app chat with this vendor",403);
-      }
+      const order=await env.DB.prepare("SELECT id FROM orders WHERE store_id=? AND resident_id=? AND vendor_id=? LIMIT 1").bind(store.id,user.role==="resident"?user.id:recipient,user.role==="resident"?store.vendor_id:user.id).first();
+      if(!order) return fail("Chat is available only between a vendor and a resident who has ordered from this store",403);
       const mid=id();
       await env.DB.prepare("INSERT INTO messages(id,store_id,sender_id,recipient_id,body) VALUES(?,?,?,?,?)").bind(mid,store.id,user.id,recipient,String(b.body).slice(0,2000)).run();
       return json({ok:true,messageId:mid});

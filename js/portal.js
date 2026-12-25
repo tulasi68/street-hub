@@ -1,0 +1,286 @@
+/* StreetHub role-based portal. Vendor drafts/catalogues stay on this device; only explicit publish reaches the marketplace. */
+const Portal = {
+  user:null, stores:[], categories:[], units:[], selectedStore:null,
+  esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));},
+  money(v){return '₹'+Number(v||0).toFixed(2);},
+  async api(path,method='GET',data){
+    const r=await fetch('/api'+path,{method,credentials:'same-origin',headers:data?{'content-type':'application/json'}:{},body:data?JSON.stringify(data):undefined});
+    const j=await r.json().catch(()=>({error:'Unexpected server response'}));
+    if(!r.ok) throw new Error(j.error||'Request failed');
+    return j;
+  },
+  toast(msg){if(window.UI?.toast)UI.toast(msg);else alert(msg);},
+  async init(){
+    const app=document.getElementById('app');
+    app.innerHTML='<div class="card">Loading StreetHub…</div>';
+    try{
+      const [cats,units]=await Promise.all([this.api('/categories'),this.api('/units')]);
+      this.categories=cats.categories||[];this.units=units.units||[];
+      try{const m=await this.api('/me');this.user=m.user;}catch(_){this.user=null;}
+      if(!this.user){this.authScreen();return;}
+      await this.refresh();
+      this.home();
+    }catch(e){app.innerHTML='<div class="card"><h2>StreetHub</h2><p>'+this.esc(e.message)+'</p><button class="btn btn-primary" onclick="Portal.init()">Retry</button></div>';}
+  },
+  async refresh(){
+    if(!this.user)return;
+    if(this.user.role==='admin'){
+      const [a,b,c]=await Promise.all([this.api('/admin/requests'),this.api('/admin/stores'),this.api('/admin/users')]);
+      this.pending=a;this.adminStores=b.stores||[];this.adminUsers=c.users||[];
+    }else if(this.user.role==='vendor'){
+      const r=await this.api('/vendor/stores');this.stores=r.stores||[];
+    }else{
+      const r=await this.api('/stores');this.stores=r.stores||[];
+    }
+  },
+  shell(content,active='home'){
+    document.getElementById('app').innerHTML=content;
+    const nav=document.getElementById('bottom-nav');
+    if(!this.user){nav.innerHTML='';return;}
+    const tabs=this.user.role==='admin'?[['home','Admin'],['stores','Stores'],['profile','Profile']]:
+      this.user.role==='vendor'?[['home','My stores'],['orders','Orders'],['profile','Profile']]:
+      [['home','Explore'],['cart','Cart'],['orders','Orders'],['profile','Profile']];
+    nav.innerHTML=tabs.map(([id,label])=>'<button class="nav-item '+(active===id?'active':'')+'" onclick="Portal.go(\''+id+'\')">'+label+'</button>').join('');
+  },
+  authScreen(){
+    const app=document.getElementById('app');
+    app.innerHTML='<section class="card"><h2>Welcome to StreetHub</h2><p class="text-muted">A marketplace for residents of this community.</p><div class="form-group"><label>Mobile number</label><input id="auth-phone" class="form-control" inputmode="numeric" maxlength="10" placeholder="10-digit mobile number"></div><button class="btn btn-primary btn-block" onclick="Portal.beginAuth()">Continue with OTP</button><p class="text-muted" style="font-size:.8rem;margin-top:12px">Only community residents and approved vendors can use StreetHub. Your apartment details are verified against the community list.</p></section>';
+  },
+  async beginAuth(){
+    const phone=document.getElementById('auth-phone').value.trim();
+    if(!/^[6-9]\d{9}$/.test(phone)){this.toast('Enter a valid 10-digit Indian mobile number');return;}
+    try{await this.api('/auth/start','POST',{phone});this.authRegistration(phone);}
+    catch(e){this.toast(e.message);}
+  },
+  async authRegistration(phone){
+    let avail=[];
+    try{avail=(await this.api('/vendor/available-stores')).stores||[];}catch(_){}
+    const app=document.getElementById('app');
+    app.innerHTML='<section class="card"><h2>Verify your mobile</h2><p>OTP sent to +91 '+this.esc(phone)+'</p><div class="form-group"><label>One-time password</label><input id="auth-code" class="form-control" inputmode="numeric" maxlength="8" placeholder="Enter OTP"></div><div class="form-group"><label>Your name</label><input id="auth-name" class="form-control" placeholder="Full name"></div><div class="form-group"><label>Account type</label><select id="auth-role" class="form-control" onchange="Portal.toggleVendorJoin()"><option value="resident">Resident / Buyer</option><option value="vendor">Vendor</option></select></div><div id="auth-unit-group" class="form-group"><label>Apartment · Tower · Flat</label><select id="auth-unit" class="form-control"><option value="">Choose your home</option>'+this.units.map(u=>'<option value="'+u.id+'">'+this.esc(u.apartment)+' · '+this.esc(u.tower)+' · '+this.esc(u.flat)+'</option>').join('')+'</select></div><div id="auth-vendor-group" style="display:none"><div class="form-group"><label>Choose the store assigned to you</label><select id="auth-store" class="form-control"><option value="">Select store</option>'+avail.map(s=>'<option value="'+s.id+'">'+this.esc(s.name)+' · '+this.esc(s.category_name)+'</option>').join('')+'</select></div><p class="text-muted">If your store is not listed, contact the StreetHub admin to have it created first.</p></div><button class="btn btn-primary btn-block" onclick="Portal.verifyAuth(\''+this.esc(phone)+'\')">Verify & register</button><button class="btn btn-outline btn-block" onclick="Portal.authScreen()">Back</button></section>';
+  },
+  toggleVendorJoin(){
+    const v=document.getElementById('auth-role').value==='vendor';
+    document.getElementById('auth-vendor-group').style.display=v?'block':'none';
+  },
+  async verifyAuth(phone){
+    const code=document.getElementById('auth-code').value.trim(),name=document.getElementById('auth-name').value.trim();
+    const role=document.getElementById('auth-role').value,unitId=document.getElementById('auth-unit').value;
+    const storeId=role==='vendor'?document.getElementById('auth-store').value:'';
+    if(!name||!unitId){this.toast('Enter your name and select your apartment, tower and flat');return;}
+    if(role==='vendor'&&!storeId){this.toast('Select the store assigned to you');return;}
+    try{
+      const r=await this.api('/auth/verify','POST',{phone,code,name,role,unitId:Number(unitId),storeId});
+      if(r.pending){document.getElementById('app').innerHTML='<div class="card"><h2>Registration received</h2><p>Your account is awaiting admin approval. You can sign in after approval.</p><button class="btn btn-outline btn-block" onclick="Portal.authScreen()">Return</button></div>';return;}
+      await this.init();
+    }catch(e){this.toast(e.message);}
+  },
+  async go(tab){
+    try{if(tab==='home')return this.home();if(tab==='stores')return this.admin();if(tab==='cart')return this.cart();if(tab==='orders')return this.orders();if(tab==='profile')return this.profile();}
+    catch(e){this.toast(e.message);}
+  },
+  async home(){
+    await this.refresh();
+    if(this.user.role==='admin')return this.admin();
+    if(this.user.role==='vendor')return this.vendorHome();
+    const q=this.stores;
+    this.shell('<div class="page-head"><div><h2>StreetHub</h2><p class="text-muted">Stores in your community</p></div><button class="btn btn-outline btn-sm" onclick="Portal.go(\'profile\')">My profile</button></div><input class="form-control" id="store-search" placeholder="Search stores or products" oninput="Portal.filterStores()"><div id="store-list">'+this.storeCards(q)+'</div>','home');
+  },
+  storeCards(rows){
+    if(!rows.length)return '<div class="empty">No stores have published their catalogue yet.</div>';
+    return rows.map(s=>'<article class="card"><div class="flex-between"><div><h3>'+this.esc(s.name)+'</h3><p class="text-muted">'+this.esc(this.categoryName(s.categoryId))+' · '+this.esc(s.address)+'</p></div><span class="badge">'+(s.isOpen?'Open':'Temporarily closed')+'</span></div>'+(s.announcement?'<p class="announcement">'+this.esc(s.announcement).replace(/\n/g,'<br>')+'</p>':'')+'<button class="btn btn-primary btn-block" onclick="Portal.openStore(\''+s.id+'\')">View store · '+(s.catalogue||[]).length+' items</button></article>').join('');
+  },
+  filterStores(){
+    const q=document.getElementById('store-search').value.toLowerCase();
+    document.getElementById('store-list').innerHTML=this.storeCards(this.stores.filter(s=>(s.name+' '+s.address+' '+this.categoryName(s.categoryId)+' '+(s.catalogue||[]).map(p=>p.name).join(' ')).toLowerCase().includes(q)));
+  },
+  categoryName(id){return (this.categories.find(c=>c.id===id)||{}).name||id||'Store';},
+  async openStore(id){
+    const s=this.stores.find(x=>x.id===id);if(!s)return;
+    this.selectedStore=s;
+    const products=s.catalogue||[];
+    let payment='';
+    if(s.payment?.upiId||s.payment?.paymentLink){
+      payment='<div class="card"><h3>Pay this vendor</h3>'+(s.payment.upiId?'<p>UPI ID: <strong>'+this.esc(s.payment.upiId)+'</strong></p>':'')+(s.payment.paymentLink?'<p><a href="'+this.esc(s.payment.paymentLink)+'" target="_blank" rel="noopener">Open payment link</a></p>':'')+'<div id="store-qr" style="margin-top:10px"></div></div>';
+    }
+    this.shell('<button class="btn btn-outline btn-sm" onclick="Portal.home()">← Back to stores</button><div class="card"><h2>'+this.esc(s.name)+'</h2><p class="text-muted">'+this.esc(this.categoryName(s.categoryId))+' · '+this.esc(s.address)+'</p><p>'+(s.isOpen?'🟢 Open':'🔴 Temporarily closed')+'</p>'+(s.announcement?'<div class="announcement">'+this.esc(s.announcement).replace(/\n/g,'<br>')+'</div>':'')+'</div>'+payment+'<h3>Catalogue</h3>'+(products.length?products.map(p=>'<div class="card product-row"><div><strong>'+this.esc(p.name)+'</strong><p class="text-muted">'+this.esc(p.category||'')+' '+this.esc(p.weight||'')+'</p><strong>'+this.money(p.price)+'</strong>'+(p.stock!==undefined?'<p class="text-muted">Stock information: '+Number(p.stock)+'</p>':'')+'</div><button class="btn btn-primary btn-sm" '+(!s.isOpen?'disabled':'')+' onclick="Portal.addCart(\''+s.id+'\',\''+this.esc(p.id)+'\')">Add</button></div>').join(''):'<div class="empty">No products published yet.</div>')+'<div class="card"><h3>Contact vendor</h3>'+(s.vendorPhone?'<a class="btn btn-outline btn-block" href="tel:'+this.esc(s.vendorPhone)+'">Call vendor</a><a class="btn btn-outline btn-block" href="https://wa.me/91'+this.esc(s.vendorPhone)+'" target="_blank" rel="noopener">WhatsApp vendor</a>':'<p class="text-muted">Contact details not available.</p>')+'<button class="btn btn-outline btn-block" onclick="Portal.chat(\''+s.id+'\',\'\')">Chat with vendor (after an order)</button></div>','home');
+    if(window.QRCode&&(s.payment?.upiId||s.payment?.paymentLink)){
+      const value=s.payment.upiId?'upi://pay?pa='+encodeURIComponent(s.payment.upiId)+'&pn='+encodeURIComponent(s.name):s.payment.paymentLink;
+      QRCode.toCanvas(document.createElement('canvas'),value,{width:170},(err,canvas)=>{if(!err)document.getElementById('store-qr')?.appendChild(canvas);});
+    }
+  },
+  cartData(){try{return JSON.parse(localStorage.getItem('sh_cart_v2')||'{}')}catch(_){return {}}},
+  saveCartData(x){localStorage.setItem('sh_cart_v2',JSON.stringify(x));},
+  addCart(storeId,productId){
+    const s=this.stores.find(x=>x.id===storeId),p=(s?.catalogue||[]).find(x=>String(x.id)===String(productId));if(!p)return;
+    const c=this.cartData();c[storeId]=c[storeId]||{storeName:s.name,items:[]};
+    const old=c[storeId].items.find(x=>String(x.productId)===String(productId));
+    if(old)old.qty++;else c[storeId].items.push({productId:p.id,name:p.name,price:Number(p.price)||0,qty:1});
+    this.saveCartData(c);this.toast(p.name+' added to cart');
+  },
+  async cart(){
+    const c=this.cartData(),groups=Object.entries(c).filter(([k,v])=>v.items?.length);
+    this.shell('<h2>Your cart</h2>'+(!groups.length?'<div class="empty">Your cart is empty.</div>':groups.map(([id,g])=>'<section class="card"><h3>'+this.esc(g.storeName)+'</h3>'+g.items.map(i=>'<div class="flex-between"><span>'+this.esc(i.name)+' × '+i.qty+'</span><strong>'+this.money(i.price*i.qty)+'</strong></div>').join('')+'<p class="text-right"><strong>Subtotal: '+this.money(g.items.reduce((a,i)=>a+i.price*i.qty,0))+'</strong></p><button class="btn btn-primary btn-block" onclick="Portal.checkout(\''+id+'\')">Checkout this store only</button></section>').join('')),'cart');
+  },
+  async checkout(storeId){
+    const c=this.cartData(),g=c[storeId];if(!g)return;
+    const s=this.stores.find(x=>x.id===storeId);if(!s?.isOpen){this.toast('This store is temporarily closed');return;}
+    const methods=[];
+    if(s.payment?.upiId)methods.push('<option value="upi">UPI payment</option>');
+    if(s.payment?.paymentLink)methods.push('<option value="payment_link">Payment link</option>');
+    methods.push('<option value="cash_pickup">Cash on pickup</option>');
+    if(s.fulfilment?.delivery)methods.push('<option value="cash_delivery">Cash on delivery</option>');
+    const fulfil=s.fulfilment||{};
+    const delivery=fulfil.delivery?'<option value="delivery">Delivery</option>':'';
+    const pickup=fulfil.pickup?'<option value="pickup">Pickup</option>':'';
+    const total=g.items.reduce((a,i)=>a+i.price*i.qty,0);
+    this.checkoutStoreId=storeId;this.selectedStore=s;
+    this.shell('<button class="btn btn-outline btn-sm" onclick="Portal.cart()">← Back to cart</button><section class="card"><h2>Checkout · '+this.esc(g.storeName)+'</h2><p>Only this store will be checked out. Other vendors remain separate in your cart.</p><h3>Total: '+this.money(total)+'</h3><div class="form-group"><label>Fulfilment</label><select id="co-fulfil" class="form-control" onchange="Portal.checkoutPaymentOptions()">'+pickup+delivery+'</select></div><div class="form-group"><label>Payment</label><select id="co-payment" class="form-control">'+methods.join('')+'</select></div><div class="form-group"><label>Order note (optional)</label><textarea id="co-notes" class="form-control" rows="2"></textarea></div><button class="btn btn-primary btn-block" onclick="Portal.placeOrder(\''+storeId+'\')">Place order</button></section>','cart');
+  },
+  checkoutPaymentOptions(){
+    const s=this.selectedStore||this.stores.find(x=>x.id===this.checkoutStoreId),fulfil=document.getElementById('co-fulfil')?.value,select=document.getElementById('co-payment');
+    if(!select||!s)return;const values=[];
+    if(s.payment?.upiId)values.push(['upi','UPI payment']);
+    if(s.payment?.paymentLink)values.push(['payment_link','Payment link']);
+    values.push([fulfil==='delivery'?'cash_delivery':'cash_pickup',fulfil==='delivery'?'Cash on delivery':'Cash on pickup']);
+    select.innerHTML=values.map(([v,l])=>'<option value="'+v+'">'+l+'</option>').join('');
+  },
+  async placeOrder(storeId){
+    const c=this.cartData(),g=c[storeId];if(!g)return;
+    const fulfilment=document.getElementById('co-fulfil').value,paymentMethod=document.getElementById('co-payment').value;
+    try{
+      const r=await this.api('/orders','POST',{storeId,items:g.items,fulfilment,paymentMethod,notes:document.getElementById('co-notes').value});
+      delete c[storeId];this.saveCartData(c);
+      const s=this.stores.find(x=>x.id===storeId);
+      this.toast('Order placed: '+r.orderId.slice(0,8));
+      if(paymentMethod==='payment_link'&&s?.payment?.paymentLink)window.open(s.payment.paymentLink,'_blank','noopener');
+      if(paymentMethod==='upi'&&s?.payment?.upiId){const amount=g.items.reduce((a,i)=>a+i.price*i.qty,0);location.href='upi://pay?pa='+encodeURIComponent(s.payment.upiId)+'&pn='+encodeURIComponent(s.name)+'&am='+amount.toFixed(2)+'&cu=INR';}
+      this.orders();
+    }catch(e){this.toast(e.message);}
+  },
+  async orders(){
+    const r=await this.api('/orders'),rows=r.orders||[];
+    this.shell('<h2>Orders</h2>'+(!rows.length?'<div class="empty">No orders yet.</div>':rows.map(o=>'<article class="card"><div class="flex-between"><strong>'+this.esc(o.store_id)+'</strong><span class="badge">'+this.esc(o.status)+'</span></div><p class="text-muted">'+new Date(o.created_at+'Z').toLocaleString()+' · '+this.money(o.total)+'</p>'+(o.resident?'<p>'+this.esc(o.resident.name)+' · +91 '+this.esc(o.resident.phone)+'<br>'+this.esc(o.resident.apartment||'')+' '+this.esc(o.resident.tower||'')+' '+this.esc(o.resident.flat||'')+'</p>':'')+'<ul>'+o.items.map(i=>'<li>'+this.esc(i.name)+' × '+i.qty+' — '+this.money(i.lineTotal)+'</li>').join('')+'</ul>'+(this.user.role==='vendor'?'<div class="form-group"><select id="order-status-'+o.id+'" class="form-control"><option>'+this.esc(o.status)+'</option>'+['accepted','preparing','ready','out_for_delivery','completed','rejected','cancelled'].filter(x=>x!==o.status).map(x=>'<option>'+x+'</option>').join('')+'</select></div><button class="btn btn-outline btn-block" onclick="Portal.updateOrder(\''+o.id+'\')">Update status</button><button class="btn btn-outline btn-block" onclick="Portal.chat(\''+o.store_id+'\',\''+o.resident_id+'\',true)">Message buyer</button>':'')+'</article>').join(''),'orders');
+  },
+  async updateOrder(id){
+    try{await this.api('/orders/'+id,'PATCH',{status:document.getElementById('order-status-'+id).value});this.toast('Order updated');this.orders();}catch(e){this.toast(e.message);}
+  },
+  async chat(storeId,residentId,vendor=false){
+    const app=document.getElementById('app');
+    try{
+      const r=await this.api('/stores/'+storeId+'/messages');
+      app.innerHTML='<button class="btn btn-outline btn-sm" onclick="Portal.orders()">← Back</button><h2>Chat</h2><div class="card" id="chat-list">'+(r.messages||[]).map(m=>'<p><strong>'+(m.sender_id===this.user.id?'You':'Other')+':</strong> '+this.esc(m.body)+'</p>').join('')+'</div><div class="form-group"><textarea id="chat-message" class="form-control" rows="2" placeholder="Type a message"></textarea></div><button class="btn btn-primary btn-block" onclick="Portal.sendChat(\''+storeId+'\',\''+(residentId||'')+'\')">Send</button>';
+    }catch(e){this.toast(e.message);}
+  },
+  async sendChat(storeId,residentId){
+    try{await this.api('/stores/'+storeId+'/messages','POST',{residentId,body:document.getElementById('chat-message').value});this.chat(storeId,residentId);}catch(e){this.toast(e.message);}
+  },
+  async vendorHome(){
+    this.shell('<div class="page-head"><div><h2>My stores</h2><p class="text-muted">Manage each store separately.</p></div><button class="btn btn-outline btn-sm" onclick="Portal.requestStore()">Add store</button></div>'+(!this.stores.length?'<div class="empty">No stores are assigned to your account yet. Ask the admin to assign one.</div>':this.stores.map(s=>'<section class="card"><div class="flex-between"><h3>'+this.esc(s.name)+'</h3><span class="badge">'+(s.isOpen?'Open':'Closed')+'</span></div><p class="text-muted">'+this.esc(this.categoryName(s.categoryId))+' · '+this.esc(s.address)+'</p><button class="btn btn-primary btn-block" onclick="Portal.editStore(\''+s.id+'\')">Manage this store</button></section>').join('')),'home');
+  },
+  async requestStore(){
+    const r=await this.api('/vendor/available-stores'),list=r.stores||[];
+    if(!list.length){this.toast('No unassigned stores are available. Contact admin.');return;}
+    const choice=prompt('Enter the number of the store:\n'+list.map((s,i)=>(i+1)+'. '+s.name+' ('+s.category_name+')').join('\n'));
+    const n=Number(choice);if(!n||!list[n-1])return;
+    try{await this.api('/vendor/request-store','POST',{storeId:list[n-1].id});this.toast('Request sent to admin');}catch(e){this.toast(e.message);}
+  },
+  vendorDraft(id){
+    try{return JSON.parse(localStorage.getItem('sh_vendor_v2_'+id)||'{}')}catch(_){return {}}
+  },
+  saveVendorDraft(id,d){localStorage.setItem('sh_vendor_v2_'+id,JSON.stringify(d));},
+  async editStore(id){
+    const s=this.stores.find(x=>x.id===id);if(!s)return;
+    const d=this.vendorDraft(id),products=Array.isArray(d.products)?d.products:(s.catalogue||[]);
+    const meta={name:s.name,address:s.address,categoryId:s.categoryId,announcement:s.announcement||'',expiry:s.announcementExpiresAt||'',upiId:s.payment?.upiId||'',paymentLink:s.payment?.paymentLink||'',delivery:!!s.fulfilment?.delivery,pickup:s.fulfilment?.pickup!==false,...(d.meta||{})};
+    this.selectedStore=id;
+    this.shell('<button class="btn btn-outline btn-sm" onclick="Portal.vendorHome()">← My stores</button><h2>'+this.esc(s.name)+'</h2><section class="card"><h3>Store details</h3><div class="form-group"><label>Store name</label><input id="v2-name" class="form-control" value="'+this.esc(meta.name)+'"></div><div class="form-group"><label>Store type</label><select id="v2-category" class="form-control">'+this.categories.map(c=>'<option value="'+c.id+'" '+(c.id===meta.categoryId?'selected':'')+'>'+this.esc(c.name)+'</option>').join('')+'</select></div><div class="form-group"><label>Address</label><input id="v2-address" class="form-control" value="'+this.esc(meta.address)+'"></div><div class="form-group"><label>Announcement (up to 4 lines)</label><textarea id="v2-announcement" class="form-control" rows="4" maxlength="280">'+this.esc(meta.announcement)+'</textarea></div><div class="form-group"><label>Announcement expiry</label><select id="v2-expiry" class="form-control"><option value="">Keep until changed</option><option value="24">24 hours</option><option value="48">48 hours</option><option value="72">72 hours</option></select></div><div class="form-group"><label>UPI ID</label><input id="v2-upi" class="form-control" value="'+this.esc(meta.upiId)+'" placeholder="name@bank"></div><div class="form-group"><label>Payment link (https://)</label><input id="v2-link" class="form-control" value="'+this.esc(meta.paymentLink)+'"></div><label><input type="checkbox" id="v2-delivery" '+(meta.delivery?'checked':'')+'> Delivery available</label><br><label><input type="checkbox" id="v2-pickup" '+(meta.pickup?'checked':'')+'> Pickup available</label><button class="btn btn-outline btn-block" onclick="Portal.saveStoreDraft(\''+id+'\')">Save store details on this phone</button></section><section class="card"><h3>Store availability</h3><p>Residents can browse while closed, but cannot order.</p><button class="btn '+(s.isOpen?'btn-outline':'btn-primary')+' btn-block" onclick="Portal.toggleStore(\''+id+'\','+(!s.isOpen)+')">'+(s.isOpen?'Temporarily close store':'Reopen store')+'</button></section><section class="card"><h3>Catalogue · '+products.length+' items</h3><div class="form-group"><label>Product name</label><input id="v2-pname" class="form-control"></div><div class="form-group"><label>Category</label><input id="v2-pcat" class="form-control"></div><div class="form-group"><label>Pack size / weight</label><input id="v2-pweight" class="form-control"></div><div class="form-group"><label>Price (₹)</label><input id="v2-pprice" type="number" min="0" step=".01" class="form-control"></div><div class="form-group"><label>Stock (informational)</label><input id="v2-pstock" type="number" min="0" step="1" value="0" class="form-control"></div><button class="btn btn-primary btn-block" onclick="Portal.addProductV2(\''+id+'\')">Add product</button><div id="v2-product-list">'+products.map(p=>'<div class="product-row"><div><strong>'+this.esc(p.name)+'</strong><p class="text-muted">'+this.money(p.price)+' · Stock '+Number(p.stock||0)+'</p></div><button class="btn btn-outline btn-sm" onclick="Portal.removeProductV2(\''+id+'\',\''+this.esc(p.id)+'\')">Remove</button></div>').join('')+'</div><hr><h4>Bulk CSV import / update</h4><p class="text-muted">Columns: name, category, weight, price, mrp, stock. Existing names are updated.</p><input type="file" id="v2-csv" accept=".csv,text/csv" class="form-control"><button class="btn btn-outline btn-block" onclick="Portal.importCsvV2(\''+id+'\')">Import CSV</button><button class="btn btn-outline btn-block" onclick="Portal.downloadCsvV2()">Download CSV template</button></section><section class="card"><h3>Backup & restore</h3><p>Vendor data stays on this phone. Please download and keep a backup.</p><button class="btn btn-outline btn-block" onclick="Portal.backupStore(\''+id+'\')">Download backup</button><input type="file" id="v2-backup" accept=".json,application/json" class="form-control"><button class="btn btn-outline btn-block" onclick="Portal.restoreStore(\''+id+'\')">Restore backup</button></section><button class="btn btn-success btn-block" onclick="Portal.publishStore(\''+id+'\')">Publish catalogue & store changes</button>','home');
+    document.getElementById('v2-expiry').value=meta.expiry&&meta.expiry.includes('T')?'':meta.expiry;
+  },
+  readStoreForm(id){
+    const expiry=document.getElementById('v2-expiry').value;
+    return {name:document.getElementById('v2-name').value.trim(),categoryId:document.getElementById('v2-category').value,address:document.getElementById('v2-address').value.trim(),announcement:document.getElementById('v2-announcement').value.trim().split('\n').slice(0,4).join('\n'),announcementExpiresAt:expiry?new Date(Date.now()+Number(expiry)*3600000).toISOString():null,payment:{upiId:document.getElementById('v2-upi').value.trim(),paymentLink:document.getElementById('v2-link').value.trim()},fulfilment:{delivery:document.getElementById('v2-delivery').checked,pickup:document.getElementById('v2-pickup').checked}};
+  },
+  saveStoreDraft(id){
+    const d=this.vendorDraft(id);d.meta=this.readStoreForm(id);this.saveVendorDraft(id,d);this.toast('Store details saved on this phone.');
+  },
+  async publishStore(id){
+    try{
+      const d=this.vendorDraft(id),meta=this.readStoreForm(id),products=Array.isArray(d.products)?d.products:(this.stores.find(s=>s.id===id)?.catalogue||[]);
+      if(meta.payment.paymentLink&&!/^https:\/\//i.test(meta.payment.paymentLink))throw new Error('Payment link must start with https://');
+      if(meta.announcement.split('\n').length>4)throw new Error('Announcement can have four lines maximum');
+      await this.api('/vendor/stores/'+id,'PUT',meta);
+      const r=await this.api('/vendor/stores/'+id+'/publish','POST',{catalogue:products});
+      d.meta=meta;d.products=products;d.publishedAt=r.publishedAt;this.saveVendorDraft(id,d);
+      this.toast('Catalogue published to residents');await this.home();
+    }catch(e){this.toast(e.message);}
+  },
+  async toggleStore(id,isOpen){
+    try{await this.api('/vendor/stores/'+id+'/status','POST',{isOpen});this.toast(isOpen?'Store reopened':'Store temporarily closed');await this.editStore(id);}catch(e){this.toast(e.message);}
+  },
+  addProductV2(id){
+    const name=document.getElementById('v2-pname').value.trim(),price=Number(document.getElementById('v2-pprice').value);if(!name||!Number.isFinite(price)||price<0){this.toast('Enter product name and valid price');return;}
+    const d=this.vendorDraft(id),s=this.stores.find(x=>x.id===id),items=Array.isArray(d.products)?d.products.slice():(s?.catalogue||[]).slice();
+    items.push({id:crypto.randomUUID(),name,category:document.getElementById('v2-pcat').value.trim(),weight:document.getElementById('v2-pweight').value.trim(),price,mrp:price,stock:Math.max(0,Number(document.getElementById('v2-pstock').value)||0)});
+    d.products=items;this.saveVendorDraft(id,d);this.editStore(id);
+  },
+  removeProductV2(id,pid){
+    const d=this.vendorDraft(id),s=this.stores.find(x=>x.id===id),items=(Array.isArray(d.products)?d.products:(s?.catalogue||[])).filter(p=>String(p.id)!==String(pid));d.products=items;this.saveVendorDraft(id,d);this.editStore(id);
+  },
+  async importCsvV2(id){
+    const file=document.getElementById('v2-csv').files[0];if(!file){this.toast('Choose a CSV file');return;}
+    const text=await file.text(),rows=this.parseCsvV2(text);if(rows.length<2){this.toast('CSV has no product rows');return;}
+    const headers=rows.shift().map(x=>x.trim().toLowerCase()),col=k=>headers.indexOf(k);
+    if(col('name')<0||col('price')<0){this.toast('CSV must include name and price columns');return;}
+    const d=this.vendorDraft(id),s=this.stores.find(x=>x.id===id),items=(Array.isArray(d.products)?d.products:(s?.catalogue||[])).slice();
+    rows.forEach(row=>{const name=(row[col('name')]||'').trim(),price=Number(row[col('price')]);if(!name||!Number.isFinite(price)||price<0)return;const item={id:crypto.randomUUID(),name,category:row[col('category')]||'',weight:row[col('weight')]||'',price,mrp:Number(row[col('mrp')])||price,stock:Math.max(0,Number(row[col('stock')])||0)};const ix=items.findIndex(p=>p.name.toLowerCase()===name.toLowerCase());if(ix>=0){item.id=items[ix].id;items[ix]=item;}else items.push(item);});
+    d.products=items;this.saveVendorDraft(id,d);this.toast('CSV imported. Review and publish when ready.');this.editStore(id);
+  },
+  parseCsvV2(text){
+    const rows=[];let row=[],cell='',quoted=false;
+    for(let i=0;i<text.length;i++){const ch=text[i];if(ch==='"'&&quoted&&text[i+1]==='"'){cell+='"';i++;}else if(ch==='"')quoted=!quoted;else if(ch===','&&!quoted){row.push(cell);cell='';}else if((ch==='\n'||ch==='\r')&&!quoted){if(ch==='\r'&&text[i+1]==='\n')i++;row.push(cell);if(row.some(x=>x.trim()))rows.push(row);row=[];cell='';}else cell+=ch;}
+    row.push(cell);if(row.some(x=>x.trim()))rows.push(row);return rows;
+  },
+  downloadCsvV2(){
+    const blob=new Blob(['name,category,weight,price,mrp,stock\nExample item,Staples,1 kg,100,120,10\n'],{type:'text/csv'});this.download(blob,'street-hub-products-template.csv');
+  },
+  backupStore(id){
+    const d=this.vendorDraft(id),s=this.stores.find(x=>x.id===id);const data={format:'StreetHubVendorBackup',version:1,storeId:id,storeName:s?.name,meta:d.meta||{},products:d.products||s?.catalogue||[],createdAt:new Date().toISOString()};
+    this.download(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'street-hub-'+id+'-backup.json');
+  },
+  async restoreStore(id){
+    const f=document.getElementById('v2-backup').files[0];if(!f){this.toast('Choose a backup JSON file');return;}
+    try{const b=JSON.parse(await f.text());if(b.format!=='StreetHubVendorBackup'||!Array.isArray(b.products))throw new Error('Invalid StreetHub backup');const d=this.vendorDraft(id);d.meta=b.meta||{};d.products=b.products;this.saveVendorDraft(id,d);this.toast('Backup restored on this phone. Publish when ready.');this.editStore(id);}catch(e){this.toast(e.message);}
+  },
+  download(blob,name){const a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download=name;a.click();URL.revokeObjectURL(url);},
+  async admin(){
+    if(this.user.role!=='admin')return this.home();
+    await this.refresh();
+    const pend=this.pending?.users||[],req=this.pending?.storeRequests||[];
+    this.shell('<h2>Admin dashboard</h2><section class="card"><h3>Pending registrations ('+pend.length+')</h3>'+(pend.length?pend.map(u=>'<div class="product-row"><div><strong>'+this.esc(u.name||u.phone)+'</strong><p class="text-muted">'+this.esc(u.role)+' · +91 '+this.esc(u.phone)+'</p></div><button class="btn btn-primary btn-sm" onclick="Portal.approve(\''+u.id+'\',\'approved\')">Approve</button></div>').join(''):'<p class="text-muted">No pending registrations.</p>')+'</section><section class="card"><h3>Vendor store requests ('+req.length+')</h3>'+(req.length?req.map(r=>'<div class="product-row"><div><strong>'+this.esc(r.name||r.phone)+'</strong><p class="text-muted">+91 '+this.esc(r.phone)+' · store '+this.esc(r.requested_store_id||'not selected')+'</p></div><button class="btn btn-primary btn-sm" onclick="Portal.decideRequest(\''+r.id+'\',\'approved\')">Approve</button></div>').join(''):'<p class="text-muted">No pending vendor store requests.</p>')+'</section><section class="card"><h3>Create store</h3><div class="form-group"><label>Store name</label><input id="admin-store-name" class="form-control"></div><div class="form-group"><label>Store type</label><select id="admin-store-cat" class="form-control">'+this.categories.map(c=>'<option value="'+c.id+'">'+this.esc(c.name)+'</option>').join('')+'</select></div><div class="form-group"><label>Address</label><input id="admin-store-address" class="form-control"></div><button class="btn btn-primary btn-block" onclick="Portal.createStore()">Create store</button></section><section class="card"><h3>Store types</h3><div class="form-group"><label>New store type</label><input id="admin-cat-name" class="form-control" placeholder="e.g. Tailor"></div><button class="btn btn-outline btn-block" onclick="Portal.createCategory()">Add store type</button><ul>'+this.categories.map(c=>'<li>'+this.esc(c.name)+' <button class="btn btn-outline btn-sm" onclick="Portal.renameCategory(\''+c.id+'\',\''+this.esc(c.name)+'\')">Rename</button> <button class="btn btn-outline btn-sm" onclick="Portal.removeCategory(\''+c.id+'\')">Remove</button></li>').join('')+'</ul></section><section class="card"><h3>Stores ('+(this.adminStores||[]).length+')</h3>'+(this.adminStores||[]).map(s=>'<div class="product-row"><div><strong>'+this.esc(s.name)+'</strong><p class="text-muted">'+this.esc(s.category_name||s.category_id)+' · '+(s.vendor_phone?'+91 '+this.esc(s.vendor_phone):'Unassigned')+'</p></div><button class="btn btn-outline btn-sm" onclick="Portal.deleteStore(\''+s.id+'\')">Delete</button></div>').join('')+'</section><section class="card"><h3>Community home whitelist</h3><p class="text-muted">Import CSV with columns apartment,tower,flat. This is the fixed list used for registration.</p><input type="file" id="admin-units-csv" accept=".csv,text/csv" class="form-control"><button class="btn btn-outline btn-block" onclick="Portal.importUnits()">Import apartment list</button></section><section class="card"><h3>Registered accounts</h3><p class="text-muted">'+(this.adminUsers||[]).length+' accounts shown (maximum 1,000).</p>'+(this.adminUsers||[]).slice(0,40).map(u=>'<div class="product-row"><div><strong>'+this.esc(u.name||u.phone)+'</strong><p class="text-muted">'+this.esc(u.role)+' · '+this.esc(u.status)+' · '+this.esc([u.apartment,u.tower,u.flat].filter(Boolean).join(' / '))+'</p></div>'+(u.role==='vendor'?'<button class="btn btn-outline btn-sm" onclick="Portal.deleteUser(\''+u.id+'\')">Delete</button>':'')+'</div>').join('')+'</section>','home');
+  },
+  async approve(id,status){try{await this.api('/admin/approve','POST',{userId:id,status});this.toast('Account '+status);this.admin();}catch(e){this.toast(e.message);}},
+  async decideRequest(id,status){try{await this.api('/admin/requests/decision','POST',{requestId:id,status});this.toast('Vendor request '+status);this.admin();}catch(e){this.toast(e.message);}},
+  async createStore(){
+    const name=document.getElementById('admin-store-name').value.trim(),categoryId=document.getElementById('admin-store-cat').value,address=document.getElementById('admin-store-address').value.trim();if(!name){this.toast('Enter store name');return;}
+    try{await this.api('/admin/stores','POST',{name,categoryId,address});this.toast('Store created. Vendor can request assignment.');this.admin();}catch(e){this.toast(e.message);}
+  },
+  async renameCategory(id,oldName){const name=prompt('New store type name',oldName);if(!name||!name.trim())return;try{await this.api('/admin/categories/'+id,'PATCH',{name:name.trim()});this.categories=(await this.api('/categories')).categories;this.admin();}catch(e){this.toast(e.message);}},
+  async removeCategory(id){if(!confirm('Remove this store type? It must not be in use by a store.'))return;try{await this.api('/admin/categories/'+id,'DELETE');this.categories=(await this.api('/categories')).categories;this.admin();}catch(e){this.toast(e.message);}},
+  async createCategory(){
+    const name=document.getElementById('admin-cat-name').value.trim();if(!name)return;
+    const id=name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');try{await this.api('/admin/categories','POST',{id,name});this.categories=(await this.api('/categories')).categories;this.toast('Store type added');this.admin();}catch(e){this.toast(e.message);}
+  },
+  async deleteStore(id){if(!confirm('Delete this store? Its shared orders and messages will also be deleted.'))return;try{await this.api('/admin/delete-store','POST',{storeId:id});this.toast('Store deleted');this.admin();}catch(e){this.toast(e.message);}},
+  async deleteUser(id){if(!confirm('Permanently delete this vendor account and its stores?'))return;try{await this.api('/admin/delete-user','POST',{userId:id});this.toast('Vendor deleted');this.admin();}catch(e){this.toast(e.message);}},
+  async importUnits(){
+    const f=document.getElementById('admin-units-csv').files[0];if(!f){this.toast('Choose a CSV file');return;}
+    try{const rows=this.parseCsvV2(await f.text()),h=rows.shift().map(x=>x.trim().toLowerCase()),at=k=>h.indexOf(k);if(at('apartment')<0||at('tower')<0||at('flat')<0)throw new Error('CSV needs apartment,tower,flat headers');const units=rows.map(r=>({apartment:r[at('apartment')]||'',tower:r[at('tower')]||'',flat:r[at('flat')]||''})).filter(x=>x.apartment&&x.tower&&x.flat);const res=await this.api('/admin/units','POST',{units});this.toast(res.count+' home entries imported');this.units=(await this.api('/units')).units;this.admin();}catch(e){this.toast(e.message);}
+  },
+  async profile(){
+    const unit=[this.user.apartment,this.user.tower,this.user.flat].filter(Boolean).join(' · ');
+    this.shell('<h2>My profile</h2><section class="card"><div class="form-group"><label>Name</label><input id="profile-name" class="form-control" value="'+this.esc(this.user.name||'')+'"></div><button class="btn btn-outline btn-block" onclick="Portal.saveProfile()">Save profile</button><p>+91 '+this.esc(this.user.phone||'')+'</p><p class="text-muted">'+this.esc(this.user.role)+'</p><p>Home: '+this.esc(unit||'Not available')+'</p><p class="text-muted">Your home details are fixed to the community whitelist. Each family member can have a separate account.</p></section><section class="card"><button class="btn btn-outline btn-block" onclick="Portal.logout()">Sign out</button></section>','profile');
+  },
+  async saveProfile(){try{await this.api('/profile','PUT',{name:document.getElementById('profile-name').value.trim()});this.user.name=document.getElementById('profile-name').value.trim();this.toast('Profile updated');this.profile();}catch(e){this.toast(e.message);}},
+  async logout(){try{await this.api('/auth/logout','POST',{});}catch(_){}this.user=null;this.init();}
+};
+App.init=()=>Portal.init();

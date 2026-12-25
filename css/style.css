@@ -414,3 +414,7 @@ body {
 @media (min-width: 480px) {
   .category-grid { grid-template-columns: repeat(4, 1fr); }
 }
+
+
+/* Role-based StreetHub portal */
+#app{padding-bottom:92px}.page-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}.page-head h2{margin:0}.announcement{background:#ecfdf5;border-left:3px solid #0f766e;padding:12px;border-radius:8px;margin:12px 0;color:#134e4a;line-height:1.5}.product-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid #e5e7eb}.product-row:last-child{border-bottom:0}.product-row p{margin:4px 0}.badge{font-size:.75rem;background:#f1f5f9;border-radius:999px;padding:5px 9px;white-space:nowrap}.text-right{text-align:right}.nav-item{border:0;background:transparent;color:var(--muted);padding:10px 8px;font:inherit;font-size:.82rem;flex:1}.nav-item.active{color:var(--primary);font-weight:700}.bottom-nav{display:flex;justify-content:space-around;align-items:center}.form-control{width:100%;box-sizing:border-box}.product-row .btn{flex-shrink:0}.card h3{margin-top:0}
