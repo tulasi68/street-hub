@@ -41,17 +41,6 @@ async function requireUser(req, env, roles = []) {
   if (!u || u.status !== "approved" || (roles.length && !roles.includes(u.role))) return null;
   return u;
 }
-async function twilio(env, path, params) {
-  if (!env.TWILIO_ACCOUNT_SID || !env.TWILIO_AUTH_TOKEN || !env.TWILIO_VERIFY_SERVICE_SID) throw new Error("OTP service is not configured");
-  const auth = btoa(env.TWILIO_ACCOUNT_SID+":"+env.TWILIO_AUTH_TOKEN);
-  const res = await fetch("https://verify.twilio.com/v2/Services/"+env.TWILIO_VERIFY_SERVICE_SID+path, {
-    method:"POST", headers:{Authorization:"Basic "+auth,"Content-Type":"application/x-www-form-urlencoded"},
-    body:new URLSearchParams(params)
-  });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.message || "OTP provider error");
-  return data;
-}
 const storePublic = s => ({
   id:s.id,name:s.name,categoryId:s.category_id,address:s.address,isOpen:!!s.is_open,
   announcement:s.announcement,announcementExpiresAt:s.announcement_expires_at,
@@ -69,33 +58,26 @@ export default {
    if (method==="POST" && path==="/api/auth/start") {
     const b=await body(req), phone=String(b.phone||"");
     if(!phoneOK(phone)) return fail("Enter a valid 10-digit Indian mobile number");
-    const testMode=env.AUTH_TEST_MODE==="true" && !!env.AUTH_TEST_CODE && (phone===String(env.ADMIN_PHONE||"") || phone===String(env.TEST_VENDOR_PHONE||""));
-    if(testMode) return json({ok:true,testMode:true,message:"Temporary test access enabled"});
-    await twilio(env,"/Verifications",{To:"+91"+phone,Channel:"sms"});
-    return json({ok:true,message:"OTP sent"});
+    return json({ok:true,message:"No-OTP sign-in enabled"});
    }
    if (method==="POST" && path==="/api/auth/verify") {
-    const b=await body(req), phone=String(b.phone||""), code=String(b.code||"");
-    if(!phoneOK(phone)||!/^\d{4,10}$/.test(code)) return fail("Enter a valid mobile number and OTP");
-    const testMode=env.AUTH_TEST_MODE==="true" && !!env.AUTH_TEST_CODE && (phone===String(env.ADMIN_PHONE||"") || phone===String(env.TEST_VENDOR_PHONE||""));
-    if(testMode) {
-      if(code!==String(env.AUTH_TEST_CODE)) return fail("Temporary test access code is incorrect",401);
-      if(phone===String(env.TEST_VENDOR_PHONE||"") && phone!==String(env.ADMIN_PHONE||"") && b.role!=="vendor") return fail("Use Vendor as the account type for the configured vendor test number");
-    } else {
-      const v=await twilio(env,"/VerificationCheck",{To:"+91"+phone,Code:code});
-      if(v.status!=="approved") return fail("OTP is incorrect or expired",401);
-    }
+    const b=await body(req), phone=String(b.phone||""), role=b.role==="vendor"?"vendor":b.role==="admin"?"admin":"resident";
+    if(!phoneOK(phone)) return fail("Enter a valid 10-digit Indian mobile number");
+    const isAdminPhone=phone===String(env.ADMIN_PHONE||"");
+    if(role==="admin" && (!isAdminPhone || !env.ADMIN_ACCESS_CODE || String(b.adminCode||"")!==String(env.ADMIN_ACCESS_CODE))) return fail("Admin phone or admin access code is incorrect",401);
+    if(isAdminPhone && role!=="admin") return fail("This mobile number is reserved for the Admin account",403);
     let user=await env.DB.prepare("SELECT * FROM users WHERE phone=?").bind(phone).first();
-    const isAdmin=phone===String(env.ADMIN_PHONE||"");
+    if(user && user.role==="admin" && (!isAdminPhone || String(b.adminCode||"")!==String(env.ADMIN_ACCESS_CODE||""))) return fail("Admin access code is incorrect",401);
     if(!user) {
-      if(isAdmin) {
-        const uid=id(); await env.DB.prepare("INSERT INTO users(id,phone,name,role,status) VALUES(?,?,?,'admin','approved')").bind(uid,phone,"Administrator").run();
+      if(role==="admin") {
+        const uid=id(); await env.DB.prepare("INSERT INTO users(id,phone,name,role,status) VALUES(?,?,?,'admin','approved')").bind(uid,phone,String(b.name||"Administrator").slice(0,80)).run();
       } else {
-        const role=b.role==="vendor"?"vendor":"resident";
+        const name=String(b.name||"").trim();
+        if(!name || name.length>80) return fail("Enter your name");
         const unit=await env.DB.prepare("SELECT id FROM units WHERE id=?").bind(Number(b.unitId)).first();
         if(!unit) return fail("Select a valid apartment, tower and flat",403);
         const uid=id();
-        await env.DB.prepare("INSERT INTO users(id,phone,name,role,unit_id,status) VALUES(?,?,?,?,?,'pending')").bind(uid,phone,String(b.name||"").slice(0,80),role,Number(b.unitId)).run();
+        await env.DB.prepare("INSERT INTO users(id,phone,name,role,unit_id,status) VALUES(?,?,?,?,?,'pending')").bind(uid,phone,name,role,Number(b.unitId)).run();
         if(role==="vendor" && b.storeId) {
           const target=await env.DB.prepare("SELECT id,vendor_id FROM stores WHERE id=?").bind(String(b.storeId)).first();
           if(!target || target.vendor_id) return fail("That store is not available for vendor assignment",409);
@@ -103,6 +85,8 @@ export default {
         }
       }
       user=await env.DB.prepare("SELECT * FROM users WHERE phone=?").bind(phone).first();
+    } else if(user.role!=="admin" && role!==user.role) {
+      return fail("This mobile number is already registered as "+user.role+". Sign in using that account type.",409);
     }
     if(!user) return fail("Could not create account",500);
     if(user.status!=="approved") return json({ok:true,pending:true,role:user.role,message:"Your registration is awaiting admin approval"});
@@ -338,21 +322,11 @@ export default {
       return json({ok:true,messageId:mid});
     }
    }
-   if(path==="/api/profile/phone/start" && method==="POST") {
+   if(path==="/api/profile/phone" && method==="POST") {
     const b=await body(req),phone=String(b.phone||"");
     if(!phoneOK(phone))return fail("Enter a valid 10-digit Indian mobile number");
-    const taken=await env.DB.prepare("SELECT id FROM users WHERE phone=?").bind(phone).first();
-    if(taken)return fail("That mobile number is already registered",409);
-    await twilio(env,"/Verifications",{To:"+91"+phone,Channel:"sms"});
-    return json({ok:true});
-   }
-   if(path==="/api/profile/phone/verify" && method==="POST") {
-    const b=await body(req),phone=String(b.phone||""),code=String(b.code||"");
-    if(!phoneOK(phone)||!/^\\d{4,10}$/.test(code))return fail("Enter the new number and OTP");
     const taken=await env.DB.prepare("SELECT id FROM users WHERE phone=? AND id!=?").bind(phone,user.id).first();
     if(taken)return fail("That mobile number is already registered",409);
-    const v=await twilio(env,"/VerificationCheck",{To:"+91"+phone,Code:code});
-    if(v.status!=="approved")return fail("OTP is incorrect or expired",401);
     await env.DB.prepare("UPDATE users SET phone=?,updated_at=? WHERE id=?").bind(phone,now(),user.id).run();
     return json({ok:true});
    }
