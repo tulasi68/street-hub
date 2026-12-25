@@ -1,5 +1,5 @@
 /**
- * Orders + Bookings history
+ * Orders + Bookings history + recent chats
  */
 const Orders = {
   show() {
@@ -8,19 +8,39 @@ const Orders = {
 
     const hasOrders = State.orders.length > 0;
     const hasBookings = State.bookings.length > 0;
+    const chatThreads = (typeof Chat !== 'undefined') ? Chat.listThreads() : [];
+    const hasChats = chatThreads.length > 0;
 
-    if (!hasOrders && !hasBookings) {
+    if (!hasOrders && !hasBookings && !hasChats) {
       app.innerHTML = `
         <div class="empty">
           <div style="font-size:2.5rem; margin-bottom:12px;">📋</div>
-          No orders or bookings yet<br>
-          <button class="btn btn-primary" style="margin-top:16px;" onclick="App.showHome()">Start shopping</button>
+          No orders, bookings or chats yet<br>
+          <p class="text-muted" style="margin-top:8px; font-size:0.9rem;">Open any shop and use Chat to message the shopkeeper.</p>
+          <button class="btn btn-primary" style="margin-top:16px;" onclick="App.showHome()">Browse shops</button>
         </div>
       `;
       return;
     }
 
-    let html = `<h2 style="margin-bottom:14px;">Orders & Bookings</h2>`;
+    let html = `<h2 style="margin-bottom:14px;">Orders, Bookings & Chats</h2>`;
+    if (hasChats) {
+      html += `<div class="section-title">Recent chats <a href="#" onclick="Chat.showInbox(); return false;">See all</a></div>`;
+      chatThreads.slice(0, 3).forEach(t => {
+        html += `
+          <div class="card shop-card" onclick="Chat.open(${t.shopId})" style="cursor:pointer;">
+            <div class="shop-img">${(typeof getShop === 'function' && getShop(t.shopId)?.emoji) || '💬'}</div>
+            <div class="shop-info">
+              <div class="flex-between">
+                <h3>${t.shopName}</h3>
+                ${t.unread ? '<span class="badge" style="background:var(--danger);color:white;">' + t.unread + '</span>' : ''}
+              </div>
+              <div class="shop-meta" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${t.lastText}</div>
+            </div>
+          </div>`;
+      });
+    }
+
 
     if (hasOrders) {
       html += `<div class="section-title">Product Orders</div>`;
