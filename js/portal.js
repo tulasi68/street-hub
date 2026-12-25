@@ -66,7 +66,6 @@ const Portal = {
   async verifyAuth(phone){
     const adminCode=document.getElementById('auth-admin-code')?.value||'',name=document.getElementById('auth-name').value.trim();
     const role=document.getElementById('auth-role').value,unitId=document.getElementById('auth-unit').value;
-    const storeId=role==='vendor'?document.getElementById('auth-store').value:'';
     if(!name||(role==='resident'&&!unitId)){this.toast(role==='resident'?'Enter your name and select your apartment, tower and flat':'Enter your name');return;}
     if(role==='admin'&&!adminCode){this.toast('Enter the Admin access code');return;}
     
