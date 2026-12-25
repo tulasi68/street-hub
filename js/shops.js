@@ -94,6 +94,7 @@ const Shops = {
         </div>
 
         <div class="card">
+          ${shop.paymentLink ? '<a class="btn btn-success btn-block" href="' + shop.paymentLink + '" target="_blank" rel="noopener">Pay this shop</a>' : (shop.upiId ? '<a class="btn btn-success btn-block" href="upi://pay?pa=' + encodeURIComponent(shop.upiId) + '">Pay via UPI</a>' : '')}
           <button class="btn btn-primary btn-block" onclick="Chat.open(${shop.id})">💬 Chat with shop – type what you need</button>
           <p class="text-muted" style="font-size:0.75rem; margin-top:8px; text-align:center;">No catalogue item? Just message the shopkeeper.</p>
         </div>
