@@ -50,10 +50,10 @@ const Cart = {
     html += `
       <div class="card">
         <div class="flex-between" style="font-weight:700; font-size:1.1rem;">
-          <span>Total</span>
-          <span>${UI.formatPrice(State.cartTotal())}</span>
+          <span>Separate shop totals</span>
+          <span>${Object.values(byShop).map(g=>UI.formatPrice(g.items.reduce((s,i)=>s+i.product.price*i.qty,0))).join(" + ")}</span>
         </div>
-        <p class="text-muted" style="margin-top:6px; font-size:0.8rem;">Delivery / pickup charges may apply at checkout</p>
+        <p class="text-muted" style="margin-top:6px; font-size:0.8rem;">Each vendor receives a separate order and bill.</p>
       </div>
 
       <button class="btn btn-success btn-block" onclick="Cart.showCheckout()">Proceed to Checkout</button>
@@ -138,8 +138,8 @@ const Cart = {
 
       <div class="card">
         <div class="flex-between" style="font-weight:700; font-size:1.15rem;">
-          <span>Order Total</span>
-          <span>${UI.formatPrice(State.cartTotal())}</span>
+          <span>Separate vendor bills</span>
+          <span>${Object.values(byShop).map(g=>UI.formatPrice(g.total)).join(" + ")}</span>
         </div>
       </div>
 

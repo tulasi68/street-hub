@@ -32,6 +32,14 @@ Mobile-first web app for a dense 2 km street in Bangalore with ~6000 apartments 
 - Call & WhatsApp deep links
 - Mobile-first, bottom navigation, sticky cart bar
 
+## Local-only vendor catalogue workflow
+
+- Vendor profile tools edit shop contact details, UPI ID/payment link, a four-line daily announcement, and product records on that vendor's browser/device.
+- Vendors can add products individually or bulk import a CSV with columns: name, category, weight, price, mrp, stock.
+- Vendors export a JSON catalogue snapshot and share it with buyers (for example, through WhatsApp). Buyers import that file from Profile → Vendor catalogue tools.
+- Catalogue changes do not sync automatically. Buyers need the latest file shared by the vendor. Vendor data, buyer imports, carts, orders and bookings remain in each device's localStorage; there is no central database.
+- Vendors should export a backup before clearing browser data or changing phones. A payment link or UPI ID is shown on the shop catalogue; payments go directly to the vendor.
+
 ## How to run
 
 Just open `index.html` in a browser (or serve the folder):

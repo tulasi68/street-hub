@@ -375,15 +375,16 @@ const VENUE_DETAILS = {
 };
 
 function getShopsByCategory(catId) {
-  return SHOPS.filter(s => s.category === catId);
+  return SHOPS.filter(s => s.category === catId).map(s => typeof Vendor !== 'undefined' ? Vendor.shop(s) : s);
 }
 
 function getShop(id) {
-  return SHOPS.find(s => s.id === id);
+  const shop = SHOPS.find(s => s.id === Number(id));
+  return shop && typeof Vendor !== 'undefined' ? Vendor.shop(shop) : shop;
 }
 
 function getProducts(shopId) {
-  return PRODUCTS[shopId] || [];
+  return typeof Vendor !== 'undefined' ? Vendor.products(Number(shopId)) : (PRODUCTS[shopId] || []);
 }
 
 function getServices(shopId) {
@@ -398,14 +399,15 @@ function searchAll(query) {
   const q = query.toLowerCase().trim();
   if (!q) return { shops: [], products: [], services: [] };
 
-  const shops = SHOPS.filter(s =>
+  const shops = SHOPS.map(s => getShop(s.id)).filter(s =>
     s.name.toLowerCase().includes(q) ||
-    s.description.toLowerCase().includes(q) ||
+    (s.description || '').toLowerCase().includes(q) ||
     s.category.includes(q)
   );
 
   const products = [];
-  Object.entries(PRODUCTS).forEach(([shopId, items]) => {
+  Object.keys(PRODUCTS).forEach(shopId => {
+    const items = getProducts(Number(shopId));
     items.forEach(p => {
       if (p.name.toLowerCase().includes(q) || (p.category && p.category.toLowerCase().includes(q))) {
         products.push({ ...p, shopId: Number(shopId), shopName: getShop(Number(shopId))?.name });
