@@ -53,8 +53,9 @@ const Portal = {
     catch(e){this.toast(e.message);}
   },
   async authRegistration(phone){
+    this.pendingPhone=phone;
     const app=document.getElementById('app');
-    app.innerHTML='<section class="card"><h2>Complete your StreetHub sign-in</h2><p>No OTP or SMS is used.</p><div class="form-group"><label>Your name</label><input id="auth-name" class="form-control" placeholder="Full name"></div><div class="form-group"><label>Account type</label><select id="auth-role" class="form-control" onchange="Portal.toggleVendorJoin()"><option value="resident">Resident / Buyer</option><option value="vendor">Vendor</option><option value="admin">Admin</option></select></div><div id="auth-admin-group" class="form-group" style="display:none"><label>Admin access code</label><input id="auth-admin-code" type="password" class="form-control" autocomplete="current-password" placeholder="Admin-only passcode"></div><div id="auth-unit-group" class="form-group"><label>Apartment · Tower · Flat</label><select id="auth-unit" class="form-control"><option value="">Choose your home</option>'+this.units.map(u=>'<option value="'+u.id+'">'+this.esc(u.apartment)+' · '+this.esc(u.tower)+' · '+this.esc(u.flat)+'</option>').join('')+'</select></div><div id="auth-vendor-group" style="display:none"><p class="text-muted">Vendor registration does not require apartment or flat details. Your account will be activated only after Admin approval. The Admin will assign your store.</p></div><button class="btn btn-primary btn-block" onclick="Portal.verifyAuth(\\''+this.esc(phone)+'\\')">Continue & register</button><button class="btn btn-outline btn-block" onclick="Portal.authScreen()">Back</button></section>';
+    app.innerHTML='<section class="card"><h2>Complete your StreetHub sign-in</h2><p>No OTP or SMS is used.</p><div class="form-group"><label>Your name</label><input id="auth-name" class="form-control" placeholder="Full name"></div><div class="form-group"><label>Account type</label><select id="auth-role" class="form-control" onchange="Portal.toggleVendorJoin()"><option value="resident">Resident / Buyer</option><option value="vendor">Vendor</option><option value="admin">Admin</option></select></div><div id="auth-admin-group" class="form-group" style="display:none"><label>Admin access code</label><input id="auth-admin-code" type="password" class="form-control" autocomplete="current-password" placeholder="Admin-only passcode"></div><div id="auth-unit-group" class="form-group"><label>Apartment · Tower · Flat</label><select id="auth-unit" class="form-control"><option value="">Choose your home</option>'+this.units.map(u=>'<option value="'+u.id+'">'+this.esc(u.apartment)+' · '+this.esc(u.tower)+' · '+this.esc(u.flat)+'</option>').join('')+'</select></div><div id="auth-vendor-group" style="display:none"><p class="text-muted">Vendor registration does not require apartment or flat details. Your account will be activated only after Admin approval. The Admin will assign your store.</p></div><button class="btn btn-primary btn-block" onclick="Portal.verifyAuth()">Continue & register</button><button class="btn btn-outline btn-block" onclick="Portal.authScreen()">Back</button></section>';
   },
   toggleVendorJoin(){
     const role=document.getElementById('auth-role').value;
@@ -63,7 +64,8 @@ const Portal = {
     document.getElementById('auth-unit-group').style.display=(a||v)?'none':'block';
     document.getElementById('auth-admin-group').style.display=a?'block':'none';
   },
-  async verifyAuth(phone){
+  async verifyAuth(){
+    const phone=this.pendingPhone;
     const adminCode=document.getElementById('auth-admin-code')?.value||'',name=document.getElementById('auth-name').value.trim();
     const role=document.getElementById('auth-role').value,unitId=document.getElementById('auth-unit').value;
     if(!name||(role==='resident'&&!unitId)){this.toast(role==='resident'?'Enter your name and select your apartment, tower and flat':'Enter your name');return;}
