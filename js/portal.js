@@ -6,7 +6,7 @@ const Portal = {
   async api(path,method='GET',data){
     const r=await fetch('/api'+path,{method,credentials:'same-origin',headers:data?{'content-type':'application/json'}:{},body:data?JSON.stringify(data):undefined});
     const j=await r.json().catch(()=>({error:'Unexpected server response'}));
-    if(!r.ok) throw new Error(j.error||'Request failed');
+    if(!r.ok) throw Object.assign(new Error(j.error||'Request failed'),{locked:j.locked});
     return j;
   },
   toast(msg){if(window.UI?.toast)UI.toast(msg);else alert(msg);},
@@ -17,7 +17,7 @@ const Portal = {
       const [cats,units]=await Promise.all([this.api('/categories'),this.api('/units')]);
       this.categories=cats.categories||[];this.units=units.units||[];
       try{const m=await this.api('/me');this.user=m.user;}catch(_){this.user=null;}
-      if(!this.user){this.authScreen();return;}
+      if(!this.user){this.loginScreen();return;}
       await this.refresh();
       this.home();
     }catch(e){app.innerHTML='<div class="card"><h2>StreetHub</h2><p>'+this.esc(e.message)+'</p><button class="btn btn-primary" onclick="Portal.init()">Retry</button></div>';}
@@ -42,6 +42,35 @@ const Portal = {
       [['home','Explore'],['cart','Cart'],['orders','Orders'],['profile','Profile']];
     nav.innerHTML=tabs.map(([id,label])=>'<button class="nav-item '+(active===id?'active':'')+'" onclick="Portal.go(\''+id+'\')">'+label+'</button>').join('');
   },
+  loginScreen(){
+    this.pendingPassword='';
+    document.getElementById('bottom-nav').innerHTML='';
+    document.getElementById('app').innerHTML='<section class="card" role="dialog" aria-label="Sign in"><h2>StreetHub sign in</h2><div class="form-group"><label>Phone number</label><input id="login-phone" class="form-control" inputmode="numeric" autocomplete="username" maxlength="10" placeholder="10-digit mobile number"></div><div class="form-group"><label>Password</label><input id="login-password" type="password" class="form-control" autocomplete="current-password" maxlength="128" placeholder="At least 8 characters"></div><button class="btn btn-outline btn-block" onclick="Portal.startRegister()">Register</button><button class="btn btn-primary btn-block" onclick="Portal.signIn()">Sign in</button><p class="text-muted">Forgot your password? Ask the StreetHub admin for a temporary one.</p></section>';
+  },
+  readLogin(){
+    const phone=document.getElementById('login-phone').value.trim(),password=document.getElementById('login-password').value;
+    if(!/^[6-9]\d{9}$/.test(phone)){this.toast('Enter a valid 10-digit Indian mobile number');return null;}
+    if(password.length<8){this.toast('Password must be at least 8 characters');return null;}
+    this.pendingPhone=phone;this.pendingPassword=password;
+    return {phone,password};
+  },
+  startRegister(){
+    const x=this.readLogin();if(!x)return;
+    this.authScreen();document.getElementById('auth-phone').value=x.phone;
+  },
+  async signIn(){
+    const x=this.readLogin();if(!x)return;
+    try{
+      const r=await this.api('/auth/verify','POST',{...x,mode:'login'});
+      if(r.needsAdminCode){await this.authRegistration(x.phone);document.getElementById('auth-role').value='admin';this.toggleVendorJoin();document.getElementById('auth-name').value='Administrator';return;}
+      if(r.mustChange){document.getElementById('app').innerHTML='<section class="card"><h2>Choose a new password</h2><div class="form-group"><label>New password</label><input id="new-password" type="password" class="form-control" autocomplete="new-password" maxlength="128" placeholder="At least 8 characters"></div><button class="btn btn-primary btn-block" onclick="Portal.changePassword()">Save password</button></section>';return;}
+      if(r.pending){this.toast('Your account is awaiting admin approval');return;}
+      await this.init();
+    }catch(e){
+      if(e.locked){alert(e.message+' To reset your password, contact the StreetHub admin.');}
+      else this.toast(e.message);
+    }
+  },
   authScreen(){
     const app=document.getElementById('app');
     app.innerHTML='<section class="card"><h2>Welcome to StreetHub</h2><p class="text-muted">A marketplace for residents of this community.</p><div class="form-group"><label>Mobile number</label><input id="auth-phone" class="form-control" inputmode="numeric" maxlength="10" placeholder="10-digit mobile number"></div><button class="btn btn-primary btn-block" onclick="Portal.beginAuth()">Continue without OTP</button><p class="text-muted" style="font-size:.8rem;margin-top:12px">Only community residents and approved vendors can use StreetHub. Your apartment details are verified against the community list.</p></section>';
@@ -50,6 +79,24 @@ const Portal = {
     const phone=document.getElementById('auth-phone').value.trim();
     if(!/^[6-9]\d{9}$/.test(phone)){this.toast('Enter a valid 10-digit Indian mobile number');return;}
     try{await this.api('/auth/start','POST',{phone});this.authRegistration(phone);}
+    catch(e){this.toast(e.message);}
+  },
+  async changePassword(){
+    const newPassword=document.getElementById('new-password').value;
+    if(newPassword.length<8){this.toast('Password must be at least 8 characters');return;}
+    try{
+      const r=await this.api('/auth/verify','POST',{phone:this.pendingPhone,password:this.pendingPassword,newPassword,mode:'login'});
+      this.pendingPassword='';
+      if(r.pending){this.loginScreen();this.toast('Password saved. Your account is awaiting admin approval');return;}
+      await this.init();
+    }catch(e){this.toast(e.message);}
+  },
+  async adminResetPassword(){
+    const phone=document.getElementById('admin-reset-phone').value.trim(),out=document.getElementById('admin-reset-result');
+    out.textContent='';
+    if(!/^[6-9]\d{9}$/.test(phone)){this.toast('Enter a valid 10-digit mobile number');return;}
+    if(!confirm('Have you confirmed this person by calling +91 '+phone+'?'))return;
+    try{const r=await this.api('/admin/reset-password','POST',{phone});out.textContent='Temporary password for '+r.name+': '+r.temporary;}
     catch(e){this.toast(e.message);}
   },
   async authRegistration(phone){
@@ -91,8 +138,8 @@ const Portal = {
     if(role==='admin'&&!adminCode){this.toast('Enter the Admin access code');return;}
     
     try{
-      const r=await this.api('/auth/verify','POST',{phone,name,role,unitId:role==='resident'?Number(unitId):null,storeName,categoryId,adminCode});
-      if(r.pending){document.getElementById('app').innerHTML='<div class="card"><h2>Registration received</h2><p>Your account is awaiting admin approval. You can sign in after approval.</p><button class="btn btn-outline btn-block" onclick="Portal.authScreen()">Return</button></div>';return;}
+      const r=await this.api('/auth/verify','POST',{phone,password:this.pendingPassword,name,role,unitId:role==='resident'?Number(unitId):null,storeName,categoryId,adminCode});
+      if(r.pending){document.getElementById('app').innerHTML='<div class="card"><h2>Registration received</h2><p>Your account is awaiting admin approval. You can sign in after approval.</p><button class="btn btn-outline btn-block" onclick="Portal.loginScreen()">Return</button></div>';return;}
       await this.init();
     }catch(e){this.toast(e.message);}
   },
@@ -291,7 +338,7 @@ const Portal = {
     if(this.user.role!=='admin')return this.home();
     await this.refresh();
     const pend=(this.pending?.users||[]).filter(u=>u.role!=='vendor'),req=this.pending?.storeRequests||[];
-    this.shell('<h2>Admin dashboard</h2><section class="card"><h3>Pending registrations ('+pend.length+')</h3>'+(pend.length?pend.map(u=>'<div class="product-row"><div><strong>'+this.esc(u.name||u.phone)+'</strong><p class="text-muted">'+this.esc(u.role)+' · +91 '+this.esc(u.phone)+'</p></div><button class="btn btn-primary btn-sm" onclick="Portal.approve(\''+u.id+'\',\'approved\')">Approve</button></div>').join(''):'<p class="text-muted">No pending registrations.</p>')+'</section><section class="card"><h3>Vendor applications ('+req.length+')</h3>'+(req.length?req.map(r=>'<div class="product-row"><div><strong>'+this.esc(r.name||r.phone)+'</strong><p class="text-muted">+91 '+this.esc(r.phone)+' · '+this.esc(r.category_name||r.category_id)+' · '+this.esc(r.store_name)+'</p></div><button class="btn btn-primary btn-sm" onclick="Portal.decideRequest(\''+r.id+'\',\'approved\')">Approve</button></div>').join(''):'<p class="text-muted">No pending vendor store requests.</p>')+'</section><section class="card"><h3>Create vendor & store</h3><p class="text-muted">Creates an approved vendor account immediately. No separate approval is required.</p><div class="form-group"><label>Vendor name</label><input id="admin-vendor-name" class="form-control" maxlength="80" placeholder="Full name of vendor"></div><div class="form-group"><label>Vendor mobile number</label><input id="admin-vendor-phone" class="form-control" inputmode="numeric" maxlength="10" placeholder="10-digit mobile number"></div><div class="form-group"><label>Store type</label><select id="admin-vendor-cat" class="form-control">'+this.categories.map(c=>'<option value="'+this.esc(c.id)+'">'+this.esc(c.name)+'</option>').join('')+'</select></div><div class="form-group"><label>Store name</label><input id="admin-vendor-store" class="form-control" maxlength="100" placeholder="Name of the shop"></div><button class="btn btn-primary btn-block" onclick="Portal.createVendor()">Create approved vendor</button></section><section class="card"><h3>Create unassigned store</h3><div class="form-group"><label>Store name</label><input id="admin-store-name" class="form-control"></div><div class="form-group"><label>Store type</label><select id="admin-store-cat" class="form-control">'+this.categories.map(c=>'<option value="'+c.id+'">'+this.esc(c.name)+'</option>').join('')+'</select></div><div class="form-group"><label>Address</label><input id="admin-store-address" class="form-control"></div><button class="btn btn-primary btn-block" onclick="Portal.createStore()">Create store</button></section><section class="card"><h3>Store types</h3><div class="form-group"><label>New store type</label><input id="admin-cat-name" class="form-control" placeholder="e.g. Tailor"></div><button class="btn btn-outline btn-block" onclick="Portal.createCategory()">Add store type</button><ul>'+this.categories.map(c=>'<li>'+this.esc(c.name)+' <button class="btn btn-outline btn-sm" onclick="Portal.renameCategory(\''+c.id+'\',\''+this.esc(c.name)+'\')">Rename</button> <button class="btn btn-outline btn-sm" onclick="Portal.removeCategory(\''+c.id+'\')">Remove</button></li>').join('')+'<section class="card"><div class="flex-between"><h3>Manage neighbourhood shops ('+(this.adminStores||[]).length+')</h3><span class="badge">Edit anytime</span></div><p class="text-muted">Fill in verified address, phone and opening hours now or later.</p>'+(this.adminStores||[]).map(s=>'<div class="product-row"><div><strong>'+this.esc(s.name)+'</strong><p class="text-muted">'+this.esc(s.category_name||s.category_id)+' · '+(s.vendor_phone?'+91 '+this.esc(s.vendor_phone):'No vendor assigned')+'</p><p class="text-muted">'+(s.address?this.esc(s.address):'Address pending')+' · '+(s.phone?'+91 '+this.esc(s.phone):'Phone pending')+'</p></div><div><button class="btn btn-primary btn-sm" onclick="Portal.editAdminStore(\''+s.id+'\')">Edit</button> <button class="btn btn-outline btn-sm" onclick="Portal.deleteStore(\''+s.id+'\')">Delete</button></div></div>').join('')+'</section>'+(this.adminUsers||[]).length+' accounts shown (maximum 1,000).</p>'+(this.adminUsers||[]).slice(0,40).map(u=>'<div class="product-row"><div><strong>'+this.esc(u.name||u.phone)+'</strong><p class="text-muted">'+this.esc(u.role)+' · '+this.esc(u.status)+' · '+this.esc([u.apartment,u.tower,u.flat].filter(Boolean).join(' / '))+'</p></div>'+(u.role==='vendor'?'<button class="btn btn-outline btn-sm" onclick="Portal.deleteUser(\''+u.id+'\')">Delete</button>':'')+'</div>').join('')+'</section>','home');
+    this.shell('<h2>Admin dashboard</h2><section class="card"><h3>Pending registrations ('+pend.length+')</h3>'+(pend.length?pend.map(u=>'<div class="product-row"><div><strong>'+this.esc(u.name||u.phone)+'</strong><p class="text-muted">'+this.esc(u.role)+' · +91 '+this.esc(u.phone)+'</p></div><button class="btn btn-primary btn-sm" onclick="Portal.approve(\''+u.id+'\',\'approved\')">Approve</button></div>').join(''):'<p class="text-muted">No pending registrations.</p>')+'</section><section class="card"><h3>Vendor applications ('+req.length+')</h3>'+(req.length?req.map(r=>'<div class="product-row"><div><strong>'+this.esc(r.name||r.phone)+'</strong><p class="text-muted">+91 '+this.esc(r.phone)+' · '+this.esc(r.category_name||r.category_id)+' · '+this.esc(r.store_name)+'</p></div><button class="btn btn-primary btn-sm" onclick="Portal.decideRequest(\''+r.id+'\',\'approved\')">Approve</button></div>').join(''):'<p class="text-muted">No pending vendor store requests.</p>')+'</section><section class="card"><h3>Reset a password</h3><p class="text-muted">Call the person on their registered number first.</p><div class="form-group"><label>Mobile number</label><input id="admin-reset-phone" class="form-control" inputmode="numeric" maxlength="10"></div><button class="btn btn-outline btn-block" onclick="Portal.adminResetPassword()">Create temporary password</button><p id="admin-reset-result"></p></section><section class="card"><h3>Create vendor & store</h3><p class="text-muted">Creates an approved vendor account immediately. No separate approval is required.</p><div class="form-group"><label>Vendor name</label><input id="admin-vendor-name" class="form-control" maxlength="80" placeholder="Full name of vendor"></div><div class="form-group"><label>Vendor mobile number</label><input id="admin-vendor-phone" class="form-control" inputmode="numeric" maxlength="10" placeholder="10-digit mobile number"></div><div class="form-group"><label>Store type</label><select id="admin-vendor-cat" class="form-control">'+this.categories.map(c=>'<option value="'+this.esc(c.id)+'">'+this.esc(c.name)+'</option>').join('')+'</select></div><div class="form-group"><label>Store name</label><input id="admin-vendor-store" class="form-control" maxlength="100" placeholder="Name of the shop"></div><button class="btn btn-primary btn-block" onclick="Portal.createVendor()">Create approved vendor</button></section><section class="card"><h3>Create unassigned store</h3><div class="form-group"><label>Store name</label><input id="admin-store-name" class="form-control"></div><div class="form-group"><label>Store type</label><select id="admin-store-cat" class="form-control">'+this.categories.map(c=>'<option value="'+c.id+'">'+this.esc(c.name)+'</option>').join('')+'</select></div><div class="form-group"><label>Address</label><input id="admin-store-address" class="form-control"></div><button class="btn btn-primary btn-block" onclick="Portal.createStore()">Create store</button></section><section class="card"><h3>Store types</h3><div class="form-group"><label>New store type</label><input id="admin-cat-name" class="form-control" placeholder="e.g. Tailor"></div><button class="btn btn-outline btn-block" onclick="Portal.createCategory()">Add store type</button><ul>'+this.categories.map(c=>'<li>'+this.esc(c.name)+' <button class="btn btn-outline btn-sm" onclick="Portal.renameCategory(\''+c.id+'\',\''+this.esc(c.name)+'\')">Rename</button> <button class="btn btn-outline btn-sm" onclick="Portal.removeCategory(\''+c.id+'\')">Remove</button></li>').join('')+'<section class="card"><div class="flex-between"><h3>Manage neighbourhood shops ('+(this.adminStores||[]).length+')</h3><span class="badge">Edit anytime</span></div><p class="text-muted">Fill in verified address, phone and opening hours now or later.</p>'+(this.adminStores||[]).map(s=>'<div class="product-row"><div><strong>'+this.esc(s.name)+'</strong><p class="text-muted">'+this.esc(s.category_name||s.category_id)+' · '+(s.vendor_phone?'+91 '+this.esc(s.vendor_phone):'No vendor assigned')+'</p><p class="text-muted">'+(s.address?this.esc(s.address):'Address pending')+' · '+(s.phone?'+91 '+this.esc(s.phone):'Phone pending')+'</p></div><div><button class="btn btn-primary btn-sm" onclick="Portal.editAdminStore(\''+s.id+'\')">Edit</button> <button class="btn btn-outline btn-sm" onclick="Portal.deleteStore(\''+s.id+'\')">Delete</button></div></div>').join('')+'</section>'+(this.adminUsers||[]).length+' accounts shown (maximum 1,000).</p>'+(this.adminUsers||[]).slice(0,40).map(u=>'<div class="product-row"><div><strong>'+this.esc(u.name||u.phone)+'</strong><p class="text-muted">'+this.esc(u.role)+' · '+this.esc(u.status)+' · '+this.esc([u.apartment,u.tower,u.flat].filter(Boolean).join(' / '))+'</p></div>'+(u.role==='vendor'?'<button class="btn btn-outline btn-sm" onclick="Portal.deleteUser(\''+u.id+'\')">Delete</button>':'')+'</div>').join('')+'</section>','home');
   },
   async approve(id,status){try{await this.api('/admin/approve','POST',{userId:id,status});this.toast('Account '+status);this.admin();}catch(e){this.toast(e.message);}},
   async decideRequest(id,status){try{await this.api('/admin/requests/decision','POST',{requestId:id,status});this.toast(status==='approved'?'Vendor approved and store created':'Vendor application rejected');this.admin();}catch(e){this.toast(e.message);}},
@@ -330,6 +377,6 @@ const Portal = {
   },
   async saveProfile(){try{await this.api('/profile','PUT',{name:document.getElementById('profile-name').value.trim()});this.user.name=document.getElementById('profile-name').value.trim();this.toast('Profile updated');this.profile();}catch(e){this.toast(e.message);}},
   async changePhone(){const phone=document.getElementById('profile-new-phone').value.trim();if(!/^[6-9]\d{9}$/.test(phone)){this.toast('Enter a valid 10-digit mobile number');return;}try{await this.api('/profile/phone','POST',{phone});this.user.phone=phone;this.toast('Mobile number updated');this.profile();}catch(e){this.toast(e.message);}},
-  async logout(){try{await this.api('/auth/logout','POST',{});}catch(_){}this.user=null;this.init();}
+  async logout(){try{await this.api('/auth/logout','POST',{});}catch(_){}this.user=null;this.pendingPassword='';this.init();}
 };
 App.init=()=>Portal.init();
