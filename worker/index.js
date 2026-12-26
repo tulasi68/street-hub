@@ -31,6 +31,14 @@ async function googleIdentity(token, clientId) {
     return claim;
   } catch { return null; }
 }
+const APARTMENTS = ["Shriram Surabhi","Mahindra Eden","Sattva Misty Charm","Godrej Eternity","Purva Highlands","Sirri Habitat","Anand Aster","Shriram Symphonye"];
+async function residentHome(env, b) {
+  const apartment = String(b.apartment||""), tower = String(b.tower||"").trim(), floor = String(b.floor||"").trim(), flat = String(b.flat||"").trim();
+  if (!APARTMENTS.includes(apartment) || !flat || flat.length > 20 || tower.length > 40 || floor.length > 40) return null;
+  await env.DB.prepare("INSERT OR IGNORE INTO units(apartment,tower,flat) VALUES(?,?,?)").bind(apartment,tower,flat).run();
+  const unit = await env.DB.prepare("SELECT id FROM units WHERE apartment=? AND tower=? AND flat=?").bind(apartment,tower,flat).first();
+  return {unitId:unit.id,floor};
+}
 async function googleAuth(b, env) {
   const g = await googleIdentity(b.credential, env.GOOGLE_CLIENT_ID);
   if (!g) return fail("Google sign-in failed. Please try again.",401);
@@ -74,22 +82,24 @@ async function googleAuth(b, env) {
     await link(found);
     return enter(found);
   }
-  const role = b.role === "vendor" ? "vendor" : "resident", name = String(b.name||"").trim();
+  if (b.role !== "resident" && b.role !== "vendor") return fail("Choose Resident or Vendor");
+  const role = b.role, name = String(b.name||"").trim();
   if (!name || name.length > 80) return fail("Enter your name");
   const uid = id(), stmts = [];
-  let unitId = null;
+  let home = {unitId:null,floor:""};
   if (role === "resident") {
-    if (!(await env.DB.prepare("SELECT id FROM units WHERE id=?").bind(Number(b.unitId)).first())) return fail("Select a valid apartment, tower and flat",403);
-    unitId = Number(b.unitId);
+    home = await residentHome(env,b);
+    if (!home) return fail("Select your apartment and enter your apartment number");
   }
-  stmts.push(env.DB.prepare("INSERT INTO users(id,phone,name,role,unit_id,status,google_sub) VALUES(?,?,?,?,?,'pending',?)").bind(uid,phone,name,role,unitId,g.sub));
+  const status = role === "resident" ? "approved" : "pending";
+  stmts.push(env.DB.prepare("INSERT INTO users(id,phone,name,role,unit_id,floor,status,google_sub) VALUES(?,?,?,?,?,?,?,?)").bind(uid,phone,name,role,home.unitId,home.floor,status,g.sub));
   if (role === "vendor") {
     const storeName = String(b.storeName||"").trim(), categoryId = String(b.categoryId||"");
     if (!storeName || storeName.length > 100 || !(await env.DB.prepare("SELECT id FROM store_categories WHERE id=? AND active=1").bind(categoryId).first())) return fail("Enter a store name and choose a store type");
     stmts.push(env.DB.prepare("INSERT INTO vendor_store_requests(id,vendor_id,store_name,category_id) VALUES(?,?,?,?)").bind(id(),uid,storeName,categoryId));
   }
   await env.DB.batch(stmts);
-  return json({ok:true,pending:true,role});
+  return enter({id:uid,phone,name,role,status});
 }
 async function sign(payload, secret) {
   const data = b64(enc.encode(JSON.stringify(payload)));
@@ -113,7 +123,7 @@ function cookie(req) {
 async function currentUser(req, env) {
   const s = await verify(cookie(req), env.SESSION_SECRET);
   if (!s) return null;
-  return await env.DB.prepare("SELECT id,phone,name,role,unit_id,status FROM users WHERE id=? AND sessions_valid_from<=?").bind(s.uid,s.exp-400*86400000).first();
+  return await env.DB.prepare("SELECT id,phone,name,role,unit_id,floor,status FROM users WHERE id=? AND sessions_valid_from<=?").bind(s.uid,s.exp-400*86400000).first();
 }
 function setCookie(token) {
   return { "set-cookie": "sh_session="+token+"; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=34560000" };
@@ -188,11 +198,10 @@ export default {
       } else {
         const name=String(b.name||"").trim();
         if(!name || name.length>80) return fail("Enter your name");
-        let unitId=null;
+        let home={unitId:null,floor:""};
         if(role==="resident") {
-          const unit=await env.DB.prepare("SELECT id FROM units WHERE id=?").bind(Number(b.unitId)).first();
-          if(!unit) return fail("Select a valid apartment, tower and flat",403);
-          unitId=Number(b.unitId);
+          home=await residentHome(env,b);
+          if(!home) return fail("Select your apartment and enter your apartment number");
         }
         if(role==="vendor") {
           const storeName=String(b.storeName||"").trim(),categoryId=String(b.categoryId||"");
@@ -201,7 +210,7 @@ export default {
           if(!category) return fail("Choose a valid store type");
         }
         const uid=id();
-        await env.DB.prepare("INSERT INTO users(id,phone,name,role,unit_id,status) VALUES(?,?,?,?,?,'pending')").bind(uid,phone,name,role,unitId).run();
+        await env.DB.prepare("INSERT INTO users(id,phone,name,role,unit_id,floor,status) VALUES(?,?,?,?,?,?,?)").bind(uid,phone,name,role,home.unitId,home.floor,role==="resident"?"approved":"pending").run();
         if(role==="vendor") {
           await env.DB.prepare("INSERT INTO vendor_store_requests(id,vendor_id,store_name,category_id) VALUES(?,?,?,?)").bind(id(),uid,String(b.storeName).trim(),String(b.categoryId)).run();
         }
@@ -326,7 +335,7 @@ export default {
     return json({stores:rows.results});
    }
    if(admin && path==="/api/admin/users" && method==="GET") {
-    const rows=await env.DB.prepare("SELECT u.id,u.phone,u.name,u.role,u.status,u.unit_id,u.created_at,un.apartment,un.tower,un.flat FROM users u LEFT JOIN units un ON un.id=u.unit_id ORDER BY u.created_at DESC LIMIT 1000").all();
+    const rows=await env.DB.prepare("SELECT u.id,u.phone,u.name,u.role,u.status,u.unit_id,u.floor,u.created_at,un.apartment,un.tower,un.flat FROM users u LEFT JOIN units un ON un.id=u.unit_id ORDER BY u.created_at DESC LIMIT 1000").all();
     return json({users:rows.results});
    }
 
@@ -462,7 +471,7 @@ export default {
     if(payment==="cash_delivery"&&fulfilment!=="delivery" || payment==="cash_pickup"&&fulfilment!=="pickup") return fail("Cash payment option does not match fulfilment");
     const total=items.reduce((s,x)=>s+x.lineTotal,0), oid=id();
     const unit=await env.DB.prepare("SELECT apartment,tower,flat FROM units WHERE id=?").bind(user.unit_id).first();
-    const snapshot={name:user.name,phone:user.phone,...(unit||{})};
+    const snapshot={name:user.name,phone:user.phone,floor:user.floor||"",...(unit||{})};
     await env.DB.prepare("INSERT INTO orders(id,store_id,vendor_id,resident_id,status,fulfilment,payment_method,total,items_json,resident_snapshot_json,notes) VALUES(?,?,?,?,?,?,?,?,?,?,?)")
      .bind(oid,store.id,store.vendor_id,user.id,"received",fulfilment,payment,total,JSON.stringify(items),JSON.stringify(snapshot),String(b.notes||"").slice(0,500)).run();
     return json({ok:true,orderId:oid,total});
