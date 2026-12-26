@@ -109,7 +109,7 @@ const Portal = {
   },
   authScreen(){
     const app=document.getElementById('app');
-    app.innerHTML='<section class="card"><h2>Welcome to StreetHub</h2><p class="text-muted">A marketplace for residents of this community.</p><div class="form-group"><label>Mobile number</label><input id="auth-phone" class="form-control" inputmode="numeric" maxlength="10" placeholder="10-digit mobile number"></div><button class="btn btn-primary btn-block" onclick="Portal.beginAuth()">Continue without OTP</button><p class="text-muted" style="font-size:.8rem;margin-top:12px">Only community residents and approved vendors can use StreetHub. Your apartment details are verified against the community list.</p></section>';
+    app.innerHTML='<section class="card"><h2>Welcome to StreetHub</h2><p class="text-muted">A marketplace for residents of this community.</p><div class="form-group"><label>Mobile number</label><input id="auth-phone" class="form-control" inputmode="numeric" maxlength="10" placeholder="10-digit mobile number"></div><button class="btn btn-primary btn-block" onclick="Portal.beginAuth()">Continue without OTP</button><p class="text-muted" style="font-size:.8rem;margin-top:12px">For community residents and approved vendors.</p></section>';
   },
   async beginAuth(){
     const phone=document.getElementById('auth-phone').value.trim();
@@ -138,44 +138,32 @@ const Portal = {
   async authRegistration(phone){
     this.pendingPhone=phone;
     const app=document.getElementById('app');
-    app.innerHTML='<section class="card"><h2>Complete your StreetHub sign-in</h2><p>No OTP or SMS is used.</p><div class="form-group"><label>Your name</label><input id="auth-name" class="form-control" placeholder="Full name"></div>'+(this.credential?'':'<div class="form-group"><label>Choose a password</label><input id="auth-password" type="password" class="form-control" autocomplete="new-password" maxlength="128" placeholder="At least 8 characters"></div>')+'<div class="form-group"><label>Account type</label><select id="auth-role" class="form-control" onchange="Portal.toggleVendorJoin()"><option value="resident">Resident / Buyer</option><option value="vendor">Vendor</option><option value="admin">Admin</option></select></div><div id="auth-admin-group" class="form-group" style="display:none"><label>Admin access code</label><input id="auth-admin-code" type="password" class="form-control" autocomplete="current-password" placeholder="Admin-only passcode"></div><div id="auth-unit-group"><div class="form-group"><label>Apartment</label><select id="auth-apartment" class="form-control" onchange="Portal.updateTowerOptions()"><option value="">Choose apartment</option>'+[...new Set(this.units.map(u=>u.apartment))].sort().map(a=>'<option value="'+this.esc(a)+'">'+this.esc(a)+'</option>').join('')+'</select></div><div class="form-group"><label>Tower</label><select id="auth-tower" class="form-control" onchange="Portal.updateFlatOptions()" disabled><option value="">Choose tower</option></select></div><div class="form-group"><label>Apartment number</label><select id="auth-unit" class="form-control" disabled><option value="">Choose flat number</option></select></div></div><div id="auth-vendor-group" style="display:none"><p class="text-muted">No apartment or flat details are required. Admin approval is needed before you can use your vendor account.</p><div class="form-group"><label>Store type</label><select id="auth-vendor-category" class="form-control"><option value="">Choose store type</option>'+this.categories.map(c=>'<option value="'+this.esc(c.id)+'">'+this.esc(c.name)+'</option>').join('')+'</select></div><div class="form-group"><label>Store name</label><input id="auth-vendor-store" class="form-control" maxlength="100" placeholder="Name of your shop"></div></div><button class="btn btn-primary btn-block" onclick="Portal.verifyAuth()">Continue & register</button><button class="btn btn-outline btn-block" onclick="Portal.authScreen()">Back</button></section>';
-  },
-  updateTowerOptions(){
-    const apartment=document.getElementById('auth-apartment')?.value||'';
-    const towerSelect=document.getElementById('auth-tower'),flatSelect=document.getElementById('auth-unit');
-    if(!towerSelect||!flatSelect)return;
-    const towers=[...new Set(this.units.filter(u=>u.apartment===apartment).map(u=>u.tower))].sort();
-    towerSelect.innerHTML='<option value="">Choose tower</option>'+towers.map(t=>'<option value="'+this.esc(t)+'">'+this.esc(t)+'</option>').join('');
-    towerSelect.disabled=!apartment||!towers.length;
-    flatSelect.innerHTML='<option value="">Choose flat number</option>';flatSelect.disabled=true;
-  },
-  updateFlatOptions(){
-    const apartment=document.getElementById('auth-apartment')?.value||'',tower=document.getElementById('auth-tower')?.value||'';
-    const flatSelect=document.getElementById('auth-unit');if(!flatSelect)return;
-    const flats=this.units.filter(u=>u.apartment===apartment&&u.tower===tower).sort((a,b)=>a.flat.localeCompare(b.flat,undefined,{numeric:true}));
-    flatSelect.innerHTML='<option value="">Choose flat number</option>'+flats.map(u=>'<option value="'+u.id+'">'+this.esc(u.flat)+'</option>').join('');
-    flatSelect.disabled=!apartment||!tower||!flats.length;
+    app.innerHTML='<section class="card"><h2>Complete your StreetHub sign-in</h2><p>No OTP or SMS is used.</p><div class="form-group"><label>Your name</label><input id="auth-name" class="form-control" placeholder="Full name"></div>'+(this.credential?'':'<div class="form-group"><label>Choose a password</label><input id="auth-password" type="password" class="form-control" autocomplete="new-password" maxlength="128" placeholder="At least 8 characters"></div>')+'<div class="form-group"><label>Account type</label><select id="auth-role" class="form-control" onchange="Portal.toggleVendorJoin()"><option value="">Choose account type</option><option value="resident">Resident / Buyer</option><option value="vendor">Vendor</option><option value="admin">Admin</option></select></div><div id="auth-admin-group" class="form-group" style="display:none"><label>Admin access code</label><input id="auth-admin-code" type="password" class="form-control" autocomplete="current-password" placeholder="Admin-only passcode"></div><div id="auth-unit-group" style="display:none"><div class="form-group"><label>Apartment name</label><select id="auth-apartment" class="form-control"><option value="">Choose apartment</option>'+['Shriram Surabhi','Mahindra Eden','Sattva Misty Charm','Godrej Eternity','Purva Highlands','Sirri Habitat','Anand Aster','Shriram Symphonye'].map(a=>'<option>'+a+'</option>').join('')+'</select></div><div class="form-group"><label>Tower / Block (optional)</label><input id="auth-tower" class="form-control" maxlength="40"></div><div class="form-group"><label>Floor / Other (optional)</label><input id="auth-floor" class="form-control" maxlength="40"></div><div class="form-group"><label>Apartment number</label><input id="auth-flat" class="form-control" maxlength="20"></div></div><div id="auth-vendor-group" style="display:none"><p class="text-muted">No apartment or flat details are required. Admin approval is needed before you can use your vendor account.</p><div class="form-group"><label>Store type</label><select id="auth-vendor-category" class="form-control"><option value="">Choose store type</option>'+this.categories.map(c=>'<option value="'+this.esc(c.id)+'">'+this.esc(c.name)+'</option>').join('')+'</select></div><div class="form-group"><label>Store name</label><input id="auth-vendor-store" class="form-control" maxlength="100" placeholder="Name of your shop"></div></div><button class="btn btn-primary btn-block" onclick="Portal.verifyAuth()">Continue & register</button><button class="btn btn-outline btn-block" onclick="Portal.authScreen()">Back</button></section>';
   },
   toggleVendorJoin(){
     const role=document.getElementById('auth-role').value;
     const v=role==='vendor',a=role==='admin';
     document.getElementById('auth-vendor-group').style.display=v?'block':'none';
-    document.getElementById('auth-unit-group').style.display=(a||v)?'none':'block';
+    document.getElementById('auth-unit-group').style.display=role==='resident'?'block':'none';
     document.getElementById('auth-admin-group').style.display=a?'block':'none';
   },
   async verifyAuth(){
     const phone=this.pendingPhone,password=document.getElementById('auth-password')?.value||'';
     if(!this.credential&&password.length<8){this.toast('Password must be at least 8 characters');return;}
     const adminCode=document.getElementById('auth-admin-code')?.value||'',name=document.getElementById('auth-name').value.trim();
-    const role=document.getElementById('auth-role').value,unitId=document.getElementById('auth-unit').value;
+    const role=document.getElementById('auth-role').value;
+    const value=i=>document.getElementById(i).value.trim();
+    const home={apartment:value('auth-apartment'),tower:value('auth-tower'),floor:value('auth-floor'),flat:value('auth-flat')};
+    if(!role){this.toast('Choose Resident or Vendor');return;}
     const storeName=document.getElementById('auth-vendor-store')?.value.trim()||'';
     const categoryId=document.getElementById('auth-vendor-category')?.value||'';
-    if(!name||(role==='resident'&&(!document.getElementById('auth-apartment')?.value||!document.getElementById('auth-tower')?.value||!unitId))){this.toast(role==='resident'?'Enter your name and select your apartment, tower and flat':'Enter your name');return;}
+    if(!name){this.toast('Enter your name');return;}
+    if(role==='resident'&&(!home.apartment||!home.flat)){this.toast('Select your apartment and enter your apartment number');return;}
     if(role==='vendor'&&(!storeName||!categoryId)){this.toast('Enter your store name and choose a store type');return;}
     if(role==='admin'&&!adminCode){this.toast('Enter the Admin access code');return;}
     
     try{
-      const r=await this.api('/auth/verify','POST',{phone,password,credential:this.credential,name,role,unitId:role==='resident'?Number(unitId):null,storeName,categoryId,adminCode});
+      const r=await this.api('/auth/verify','POST',{phone,password,credential:this.credential,name,role,...home,storeName,categoryId,adminCode});
       if(r.needsLink){this.linkScreen();return;}
       if(r.pending){document.getElementById('app').innerHTML='<div class="card"><h2>Registration received</h2><p>Your account is awaiting admin approval. You can sign in after approval.</p><button class="btn btn-outline btn-block" onclick="Portal.loginScreen()">Return</button></div>';return;}
       await this.init();
@@ -273,7 +261,7 @@ const Portal = {
   },
   async orders(){
     const r=await this.api('/orders'),rows=r.orders||[];
-    this.shell('<h2>Orders</h2>'+(!rows.length?'<div class="empty">No orders yet.</div>':rows.map(o=>'<article class="card"><div class="flex-between"><strong>'+this.esc(o.store_name||o.store_id)+'</strong><span class="badge">'+this.esc(o.status)+'</span></div><p class="text-muted">'+new Date(o.created_at+'Z').toLocaleString()+' · '+this.money(o.total)+'</p>'+(o.resident?'<p>'+this.esc(o.resident.name)+' · +91 '+this.esc(o.resident.phone)+'<br>'+this.esc(o.resident.apartment||'')+' '+this.esc(o.resident.tower||'')+' '+this.esc(o.resident.flat||'')+'</p>':'')+'<ul>'+o.items.map(i=>'<li>'+this.esc(i.name)+' × '+i.qty+' — '+this.money(i.lineTotal)+'</li>').join('')+'</ul>'+(this.user.role==='vendor'?'<div class="form-group"><select id="order-status-'+o.id+'" class="form-control"><option>'+this.esc(o.status)+'</option>'+['accepted','preparing','ready','out_for_delivery','completed','rejected','cancelled'].filter(x=>x!==o.status).map(x=>'<option>'+x+'</option>').join('')+'</select></div><button class="btn btn-outline btn-block" onclick="Portal.updateOrder(\''+o.id+'\')">Update status</button><button class="btn btn-outline btn-block" onclick="Portal.chat(\''+o.store_id+'\',\''+o.resident_id+'\',true)">Message buyer</button>':'')+'</article>').join('')),'orders');
+    this.shell('<h2>Orders</h2>'+(!rows.length?'<div class="empty">No orders yet.</div>':rows.map(o=>'<article class="card"><div class="flex-between"><strong>'+this.esc(o.store_name||o.store_id)+'</strong><span class="badge">'+this.esc(o.status)+'</span></div><p class="text-muted">'+new Date(o.created_at+'Z').toLocaleString()+' · '+this.money(o.total)+'</p>'+(o.resident?'<p>'+this.esc(o.resident.name)+' · +91 '+this.esc(o.resident.phone)+'<br>'+this.esc(o.resident.apartment||'')+' '+this.esc(o.resident.tower||'')+' '+this.esc(o.resident.floor||'')+' '+this.esc(o.resident.flat||'')+'</p>':'')+'<ul>'+o.items.map(i=>'<li>'+this.esc(i.name)+' × '+i.qty+' — '+this.money(i.lineTotal)+'</li>').join('')+'</ul>'+(this.user.role==='vendor'?'<div class="form-group"><select id="order-status-'+o.id+'" class="form-control"><option>'+this.esc(o.status)+'</option>'+['accepted','preparing','ready','out_for_delivery','completed','rejected','cancelled'].filter(x=>x!==o.status).map(x=>'<option>'+x+'</option>').join('')+'</select></div><button class="btn btn-outline btn-block" onclick="Portal.updateOrder(\''+o.id+'\')">Update status</button><button class="btn btn-outline btn-block" onclick="Portal.chat(\''+o.store_id+'\',\''+o.resident_id+'\',true)">Message buyer</button>':'')+'</article>').join('')),'orders');
   },
   async updateOrder(id){
     try{await this.api('/orders/'+id,'PATCH',{status:document.getElementById('order-status-'+id).value});this.toast('Order updated');this.orders();}catch(e){this.toast(e.message);}
@@ -410,7 +398,7 @@ const Portal = {
     try{const rows=this.parseCsvV2(await f.text()),h=rows.shift().map(x=>x.trim().toLowerCase()),at=k=>h.indexOf(k);if(at('apartment')<0||at('tower')<0||at('flat')<0)throw new Error('CSV needs apartment,tower,flat headers');const units=rows.map(r=>({apartment:r[at('apartment')]||'',tower:r[at('tower')]||'',flat:r[at('flat')]||''})).filter(x=>x.apartment&&x.tower&&x.flat);const res=await this.api('/admin/units','POST',{units});this.toast(res.count+' home entries imported');this.units=(await this.api('/units')).units;this.admin();}catch(e){this.toast(e.message);}
   },
   async profile(){
-    const unit=[this.user.apartment,this.user.tower,this.user.flat].filter(Boolean).join(' · ');
+    const unit=[this.user.apartment,this.user.tower,this.user.floor,this.user.flat].filter(Boolean).join(' · ');
     this.shell('<h2>My profile</h2><section class="card"><div class="form-group"><label>Name</label><input id="profile-name" class="form-control" value="'+this.esc(this.user.name||'')+'"></div><button class="btn btn-outline btn-block" onclick="Portal.saveProfile()">Save profile</button><p>Active mobile: +91 '+this.esc(this.user.phone||'')+'</p><div class="form-group"><label>Change mobile number</label><input id="profile-new-phone" class="form-control" inputmode="numeric" maxlength="10" placeholder="New 10-digit number"></div><button class="btn btn-outline btn-block" onclick="Portal.changePhone()">Update mobile number (no OTP)</button><p class="text-muted">No OTP is used for mobile changes. Your home details are fixed.</p><p class="text-muted">'+this.esc(this.user.role)+'</p><p>Home: '+this.esc(unit||'Not available')+'</p><p class="text-muted">Your home details are fixed to the community whitelist. Each family member can have a separate account.</p></section><section class="card"><button class="btn btn-outline btn-block" onclick="Portal.logout()">Sign out</button></section>','profile');
   },
   async saveProfile(){try{await this.api('/profile','PUT',{name:document.getElementById('profile-name').value.trim()});this.user.name=document.getElementById('profile-name').value.trim();this.toast('Profile updated');this.profile();}catch(e){this.toast(e.message);}},
