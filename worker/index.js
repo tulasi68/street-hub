@@ -16,6 +16,83 @@ async function hashPassword(password, salt = crypto.getRandomValues(new Uint8Arr
 async function passwordMatches(password, stored) {
   return (await hashPassword(password, unb64(stored.split(".")[0]))) === stored;
 }
+async function googleIdentity(token, clientId) {
+  try {
+    const [h,p,s] = String(token||"").split(".");
+    const dec = x => JSON.parse(new TextDecoder().decode(unb64(x)));
+    const head = dec(h), claim = dec(p);
+    if (head.alg !== "RS256") return null;
+    const certs = await (await fetch("https://www.googleapis.com/oauth2/v3/certs", {cf:{cacheTtl:3600,cacheEverything:true}})).json();
+    const jwk = certs.keys.find(k => k.kid === head.kid);
+    if (!jwk) return null;
+    const key = await crypto.subtle.importKey("jwk", jwk, {name:"RSASSA-PKCS1-v1_5",hash:"SHA-256"}, false, ["verify"]);
+    if (!(await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, unb64(s), enc.encode(h+"."+p)))) return null;
+    if (claim.aud !== clientId || !["accounts.google.com","https://accounts.google.com"].includes(claim.iss) || !(claim.exp*1000 > Date.now()) || !claim.sub) return null;
+    return claim;
+  } catch { return null; }
+}
+async function googleAuth(b, env) {
+  const g = await googleIdentity(b.credential, env.GOOGLE_CLIENT_ID);
+  if (!g) return fail("Google sign-in failed. Please try again.",401);
+  const code = String(env.ADMIN_ACCESS_CODE||env.AUTH_TEST_CODE||"");
+  const codeOK = !!code && String(b.adminCode||"") === code;
+  const phone = String(b.phone||""), isAdminPhone = p => p === String(env.ADMIN_PHONE||"");
+  const enter = async u => {
+    if (u.status !== "approved") return json({ok:true,pending:true,role:u.role});
+    const t = await sign({uid:u.id,exp:Date.now()+30*86400000}, env.SESSION_SECRET);
+    return json({ok:true,user:{id:u.id,phone:u.phone,name:u.name,role:u.role}},200,setCookie(t));
+  };
+  const mine = await env.DB.prepare("SELECT * FROM users WHERE google_sub=?").bind(g.sub).first();
+  const link = u => env.DB.prepare("UPDATE users SET google_sub=?,failed_logins=0,must_change=0,updated_at=? WHERE id=?").bind(g.sub,now(),u.id).run();
+  if (mine) {
+    if (b.mode !== "login" && mine.role !== "admin") return fail("This Google account is already registered. Sign in instead.",409);
+    if (mine.role === "admin") {
+      if (!isAdminPhone(mine.phone)) return fail("Admin account is not allowed",403);
+      if (!b.adminCode) return json({ok:true,needsAdminCode:true,phone:mine.phone});
+      if (!codeOK) return fail("Admin access code is incorrect",401);
+    }
+    return enter(mine);
+  }
+  if (b.mode === "login") return json({ok:true,needsPhone:true});
+  if (!phoneOK(phone)) return fail("Enter a valid 10-digit Indian mobile number");
+  const found = await env.DB.prepare("SELECT * FROM users WHERE phone=?").bind(phone).first();
+  if (isAdminPhone(phone) || b.role === "admin") {
+    if (!isAdminPhone(phone) || !codeOK || (found && found.role !== "admin")) return fail("Admin phone or admin access code is incorrect",401);
+    if (found) { await link(found); return enter(found); }
+    const uid = id();
+    await env.DB.prepare("INSERT INTO users(id,phone,name,role,status,google_sub) VALUES(?,?,?,'admin','approved',?)").bind(uid,phone,String(b.name||"Administrator").slice(0,80),g.sub).run();
+    return enter({id:uid,phone,name:b.name||"Administrator",role:"admin",status:"approved"});
+  }
+  if (found) {
+    // An existing account is linked only with proof: its password or an admin's temporary password.
+    if (b.mode !== "link") return json({ok:true,needsLink:true});
+    if (found.google_sub) return fail("This number is linked to another Google account. Ask the admin.",409);
+    if (found.failed_logins >= 10) return fail("Too many wrong tries. Ask the admin for a temporary password.",429);
+    if (!found.password_hash) return fail("Ask the admin for a temporary password",403);
+    if (!(await passwordMatches(String(b.password||""),found.password_hash))) {
+      await env.DB.prepare("UPDATE users SET failed_logins=failed_logins+1 WHERE id=?").bind(found.id).run();
+      return fail("Incorrect password",401);
+    }
+    await link(found);
+    return enter(found);
+  }
+  const role = b.role === "vendor" ? "vendor" : "resident", name = String(b.name||"").trim();
+  if (!name || name.length > 80) return fail("Enter your name");
+  const uid = id(), stmts = [];
+  let unitId = null;
+  if (role === "resident") {
+    if (!(await env.DB.prepare("SELECT id FROM units WHERE id=?").bind(Number(b.unitId)).first())) return fail("Select a valid apartment, tower and flat",403);
+    unitId = Number(b.unitId);
+  }
+  stmts.push(env.DB.prepare("INSERT INTO users(id,phone,name,role,unit_id,status,google_sub) VALUES(?,?,?,?,?,'pending',?)").bind(uid,phone,name,role,unitId,g.sub));
+  if (role === "vendor") {
+    const storeName = String(b.storeName||"").trim(), categoryId = String(b.categoryId||"");
+    if (!storeName || storeName.length > 100 || !(await env.DB.prepare("SELECT id FROM store_categories WHERE id=? AND active=1").bind(categoryId).first())) return fail("Enter a store name and choose a store type");
+    stmts.push(env.DB.prepare("INSERT INTO vendor_store_requests(id,vendor_id,store_name,category_id) VALUES(?,?,?,?)").bind(id(),uid,storeName,categoryId));
+  }
+  await env.DB.batch(stmts);
+  return json({ok:true,pending:true,role});
+}
 async function sign(payload, secret) {
   const data = b64(enc.encode(JSON.stringify(payload)));
   const key = await crypto.subtle.importKey("raw", enc.encode(secret), {name:"HMAC",hash:"SHA-256"}, false, ["sign"]);
@@ -68,7 +145,9 @@ export default {
     if(!phoneOK(phone)) return fail("Enter a valid 10-digit Indian mobile number");
     return json({ok:true,message:"No-OTP sign-in enabled"});
    }
+   if (method==="GET" && path==="/api/auth/config") return json({googleClientId:env.GOOGLE_CLIENT_ID||""});
    if (method==="POST" && path==="/api/auth/verify") {
+    if(env.GOOGLE_CLIENT_ID) return await googleAuth(await body(req),env);
     const b=await body(req), phone=String(b.phone||""), role=b.mode==="login"?"admin":b.role==="vendor"?"vendor":b.role==="admin"?"admin":"resident";
     if(!phoneOK(phone)) return fail("Enter a valid 10-digit Indian mobile number");
     const password=String(b.password||""), login=b.mode==="login";
@@ -183,7 +262,7 @@ export default {
     const target=await env.DB.prepare("SELECT id,name FROM users WHERE phone=? AND role!='admin'").bind(String(b.phone||"")).first();
     if(!target) return fail("No resident or vendor has that number",404);
     const temporary=b64(crypto.getRandomValues(new Uint8Array(9)));
-    await env.DB.prepare("UPDATE users SET password_hash=?,must_change=1,failed_logins=0,sessions_valid_from=?,updated_at=? WHERE id=?").bind(await hashPassword(temporary),Date.now(),now(),target.id).run();
+    await env.DB.prepare("UPDATE users SET password_hash=?,google_sub=NULL,must_change=1,failed_logins=0,sessions_valid_from=?,updated_at=? WHERE id=?").bind(await hashPassword(temporary),Date.now(),now(),target.id).run();
     return json({ok:true,name:target.name,temporary});
    }
    if(admin && path==="/api/admin/units" && method==="POST") {
