@@ -39,7 +39,7 @@ async function googleAuth(b, env) {
   const phone = String(b.phone||""), isAdminPhone = p => p === String(env.ADMIN_PHONE||"");
   const enter = async u => {
     if (u.status !== "approved") return json({ok:true,pending:true,role:u.role});
-    const t = await sign({uid:u.id,exp:Date.now()+30*86400000}, env.SESSION_SECRET);
+    const t = await sign({uid:u.id,exp:Date.now()+400*86400000}, env.SESSION_SECRET);
     return json({ok:true,user:{id:u.id,phone:u.phone,name:u.name,role:u.role}},200,setCookie(t));
   };
   const mine = await env.DB.prepare("SELECT * FROM users WHERE google_sub=?").bind(g.sub).first();
@@ -48,8 +48,6 @@ async function googleAuth(b, env) {
     if (b.mode !== "login" && mine.role !== "admin") return fail("This Google account is already registered. Sign in instead.",409);
     if (mine.role === "admin") {
       if (!isAdminPhone(mine.phone)) return fail("Admin account is not allowed",403);
-      if (!b.adminCode) return json({ok:true,needsAdminCode:true,phone:mine.phone});
-      if (!codeOK) return fail("Admin access code is incorrect",401);
     }
     return enter(mine);
   }
@@ -115,10 +113,10 @@ function cookie(req) {
 async function currentUser(req, env) {
   const s = await verify(cookie(req), env.SESSION_SECRET);
   if (!s) return null;
-  return await env.DB.prepare("SELECT id,phone,name,role,unit_id,status FROM users WHERE id=? AND sessions_valid_from<=?").bind(s.uid,s.exp-30*86400000).first();
+  return await env.DB.prepare("SELECT id,phone,name,role,unit_id,status FROM users WHERE id=? AND sessions_valid_from<=?").bind(s.uid,s.exp-400*86400000).first();
 }
 function setCookie(token) {
-  return { "set-cookie": "sh_session="+token+"; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=2592000" };
+  return { "set-cookie": "sh_session="+token+"; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=34560000" };
 }
 async function body(req) { try { return await req.json(); } catch { return {}; } }
 async function requireUser(req, env, roles = []) {
@@ -175,7 +173,7 @@ export default {
           await env.DB.prepare("UPDATE users SET password_hash=?,must_change=0,updated_at=? WHERE id=?").bind(await hashPassword(next),now(),found.id).run();
         }
         if(found.status!=="approved") return json({ok:true,pending:true,role:found.role});
-        const t=await sign({uid:found.id,exp:Date.now()+30*86400000},env.SESSION_SECRET);
+        const t=await sign({uid:found.id,exp:Date.now()+400*86400000},env.SESSION_SECRET);
         return json({ok:true,user:{id:found.id,phone:found.phone,name:found.name,role:found.role}},200,setCookie(t));
       }
     }
@@ -227,7 +225,7 @@ export default {
     }
     if(!user) return fail("Could not create account",500);
     if(user.status!=="approved") return json({ok:true,pending:true,role:user.role,message:"Your registration is awaiting admin approval"});
-    const token=await sign({uid:user.id,exp:Date.now()+30*86400000},env.SESSION_SECRET);
+    const token=await sign({uid:user.id,exp:Date.now()+400*86400000},env.SESSION_SECRET);
     return json({ok:true,user:{id:user.id,phone:user.phone,name:user.name,role:user.role}},200,setCookie(token));
    }
    const me=await currentUser(req,env);
