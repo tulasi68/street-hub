@@ -8,6 +8,14 @@ const enc = new TextEncoder();
 const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/=/g,"").replace(/\+/g,"-").replace(/\//g,"_");
 const unb64 = s => Uint8Array.from(atob(s.replace(/-/g,"+").replace(/_/g,"/")), c => c.charCodeAt(0));
 
+async function hashPassword(password, salt = crypto.getRandomValues(new Uint8Array(16))) {
+  const key = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",salt,iterations:100000}, key, 256);
+  return b64(salt) + "." + b64(bits);
+}
+async function passwordMatches(password, stored) {
+  return (await hashPassword(password, unb64(stored.split(".")[0]))) === stored;
+}
 async function sign(payload, secret) {
   const data = b64(enc.encode(JSON.stringify(payload)));
   const key = await crypto.subtle.importKey("raw", enc.encode(secret), {name:"HMAC",hash:"SHA-256"}, false, ["sign"]);
@@ -30,7 +38,7 @@ function cookie(req) {
 async function currentUser(req, env) {
   const s = await verify(cookie(req), env.SESSION_SECRET);
   if (!s) return null;
-  return await env.DB.prepare("SELECT id,phone,name,role,unit_id,status FROM users WHERE id=?").bind(s.uid).first();
+  return await env.DB.prepare("SELECT id,phone,name,role,unit_id,status FROM users WHERE id=? AND sessions_valid_from<=?").bind(s.uid,s.exp-30*86400000).first();
 }
 function setCookie(token) {
   return { "set-cookie": "sh_session="+token+"; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=2592000" };
@@ -61,13 +69,42 @@ export default {
     return json({ok:true,message:"No-OTP sign-in enabled"});
    }
    if (method==="POST" && path==="/api/auth/verify") {
-    const b=await body(req), phone=String(b.phone||""), role=b.role==="vendor"?"vendor":b.role==="admin"?"admin":"resident";
+    const b=await body(req), phone=String(b.phone||""), role=b.mode==="login"?"admin":b.role==="vendor"?"vendor":b.role==="admin"?"admin":"resident";
     if(!phoneOK(phone)) return fail("Enter a valid 10-digit Indian mobile number");
+    const password=String(b.password||""), login=b.mode==="login";
+    if(password.length<8||password.length>128) return fail("Password must be 8 to 128 characters");
     const isAdminPhone=phone===String(env.ADMIN_PHONE||"");
-    if(role==="admin" && (!isAdminPhone || !(env.ADMIN_ACCESS_CODE||env.AUTH_TEST_CODE) || String(b.adminCode||"")!==String(env.ADMIN_ACCESS_CODE||env.AUTH_TEST_CODE))) return fail("Admin phone or admin access code is incorrect",401);
+    if(login) {
+      const found=await env.DB.prepare("SELECT * FROM users WHERE phone=?").bind(phone).first();
+      if(!found) return fail("This number is not registered. Tap Register.",404);
+      if(found.role==="admin" || isAdminPhone) {
+        if(found.role!=="admin"||!isAdminPhone) return fail("This mobile number is reserved for the Admin account",403);
+        if(!b.adminCode) return json({ok:true,needsAdminCode:true});
+      } else {
+        const locked=()=>json({error:"Wrong password entered 10 times.",locked:true},429);
+        if(found.failed_logins>=10) return locked();
+        if(!found.password_hash) return fail("Ask the admin for a temporary password",403);
+        if(!(await passwordMatches(password,found.password_hash))) {
+          const f=await env.DB.prepare("UPDATE users SET failed_logins=failed_logins+1 WHERE id=? RETURNING failed_logins").bind(found.id).first();
+          return f.failed_logins>=10 ? locked() : fail("Incorrect password",401);
+        }
+        await env.DB.prepare("UPDATE users SET failed_logins=0 WHERE id=?").bind(found.id).run();
+        if(found.must_change) {
+          const next=String(b.newPassword||"");
+          if(!next) return json({ok:true,mustChange:true});
+          if(next.length<8||next.length>128||next===password) return fail("Choose a new password of 8 to 128 characters");
+          await env.DB.prepare("UPDATE users SET password_hash=?,must_change=0,updated_at=? WHERE id=?").bind(await hashPassword(next),now(),found.id).run();
+        }
+        if(found.status!=="approved") return json({ok:true,pending:true,role:found.role});
+        const t=await sign({uid:found.id,exp:Date.now()+30*86400000},env.SESSION_SECRET);
+        return json({ok:true,user:{id:found.id,phone:found.phone,name:found.name,role:found.role}},200,setCookie(t));
+      }
+    }
+    if((role==="admin"||login) && (!isAdminPhone || !(env.ADMIN_ACCESS_CODE||env.AUTH_TEST_CODE) || String(b.adminCode||"")!==String(env.ADMIN_ACCESS_CODE||env.AUTH_TEST_CODE))) return fail("Admin phone or admin access code is incorrect",401);
     if(isAdminPhone && role!=="admin") return fail("This mobile number is reserved for the Admin account",403);
     let user=await env.DB.prepare("SELECT * FROM users WHERE phone=?").bind(phone).first();
     if(user && user.role==="admin" && (!isAdminPhone || String(b.adminCode||"")!==String(env.ADMIN_ACCESS_CODE||env.AUTH_TEST_CODE||""))) return fail("Admin access code is incorrect",401);
+    if(user && user.role!=="admin") return fail("This number is already registered. Use Sign in.",409);
     if(!user) {
       if(role==="admin") {
         const uid=id(); await env.DB.prepare("INSERT INTO users(id,phone,name,role,status) VALUES(?,?,?,'admin','approved')").bind(uid,phone,String(b.name||"Administrator").slice(0,80)).run();
@@ -96,7 +133,8 @@ export default {
     } else if(user.role!=="admin" && role!==user.role) {
       return fail("This mobile number is already registered as "+user.role+". Sign in using that account type.",409);
     }
-    if(user && user.role==="vendor" && user.status==="pending") {
+    if(user && !user.password_hash) await env.DB.prepare("UPDATE users SET password_hash=? WHERE id=?").bind(await hashPassword(password),user.id).run();
+    if(user && user.role==="vendor" && user.status==="pending" && !login) {
       const storeName=String(b.storeName||"").trim(),categoryId=String(b.categoryId||"");
       if(!storeName||storeName.length>100||!categoryId) return fail("Enter a store name and choose a store type");
       const category=await env.DB.prepare("SELECT id FROM store_categories WHERE id=? AND active=1").bind(categoryId).first();
@@ -140,6 +178,14 @@ export default {
     return json({stores:rows.results.map(storePublic)});
    }
    const admin=await requireUser(req,env,["admin"]);
+   if(admin && path==="/api/admin/reset-password" && method==="POST") {
+    const b=await body(req);
+    const target=await env.DB.prepare("SELECT id,name FROM users WHERE phone=? AND role!='admin'").bind(String(b.phone||"")).first();
+    if(!target) return fail("No resident or vendor has that number",404);
+    const temporary=b64(crypto.getRandomValues(new Uint8Array(9)));
+    await env.DB.prepare("UPDATE users SET password_hash=?,must_change=1,failed_logins=0,sessions_valid_from=?,updated_at=? WHERE id=?").bind(await hashPassword(temporary),Date.now(),now(),target.id).run();
+    return json({ok:true,name:target.name,temporary});
+   }
    if(admin && path==="/api/admin/units" && method==="POST") {
     const b=await body(req); if(!Array.isArray(b.units)||b.units.length>20000) return fail("Provide a units array (maximum 20,000 rows)");
     const stmts=b.units.map(x=>env.DB.prepare("INSERT OR IGNORE INTO units(apartment,tower,flat) VALUES(?,?,?)").bind(String(x.apartment||"").trim(),String(x.tower||"").trim(),String(x.flat||"").trim()));
