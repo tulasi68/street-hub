@@ -1,0 +1,26 @@
+/* StreetHub street-market theme. To revert, remove its <link> line from index.html. */
+@import url('https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700&display=swap');
+:root{--primary:#17603f;--primary-dark:#0f4a30;--primary-light:#e3f2e8;--accent:#f2a900;--bg:#f5f8f3;--text:#1c2b24;--muted:#536159;--border:#dbe5dc;--radius:18px;--shadow:0 4px 14px rgba(23,96,63,.08)}
+.logo,#app h2,#app h3{font-family:'Baloo 2','Inter',sans-serif}
+/* Header with a shop awning: the one bold touch */
+.top-bar{background:var(--primary);border:0;padding-bottom:16px}
+.top-bar::after{content:"";position:absolute;left:0;right:0;top:100%;height:12px;pointer-events:none;
+  background:radial-gradient(circle at 12px 0,var(--accent) 12px,transparent 12.5px) 0 0/48px 12px,
+             radial-gradient(circle at 12px 0,#fff 12px,transparent 12.5px) 24px 0/48px 12px}
+.logo{color:#fff;font-size:1.45rem}
+.location{color:#fff;background:rgba(255,255,255,.16);padding:3px 9px;border-radius:20px}
+.top-bar .icon-btn{background:rgba(255,255,255,.16)}
+#app{padding-top:24px}
+#app h2{font-size:1.35rem;line-height:1.25}
+.card{border-color:var(--border)}
+#app [role="dialog"]{border-top:5px solid var(--accent);padding:24px 20px;margin-top:24px;text-align:center}
+#app [role="dialog"] .form-group{text-align:left}
+.btn{border-radius:12px;min-height:44px;font-weight:600}
+.btn-sm{min-height:34px}
+.btn-block{margin-top:8px}
+.form-control{min-height:46px;border-radius:12px;background:#fff}
+.form-control:focus,.btn:focus-visible,.icon-btn:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+.cat-item{box-shadow:var(--shadow);border-bottom:4px solid var(--accent)}
+.cat-item .emoji{font-size:2rem}
+.cat-item .label{font-size:.78rem}
+.chip{padding:9px 16px}
