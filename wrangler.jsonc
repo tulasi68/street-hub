@@ -3,6 +3,9 @@
   "name": "street-hub-community",
   "main": "worker/index.js",
   "compatibility_date": "2026-12-25",
+  "vars": {
+    "GOOGLE_CLIENT_ID": "1040953548617-dh1j9ckn1sqdvo737p44pnkuac083f81.apps.googleusercontent.com"
+  },
   "assets": {
     "directory": ".",
     "binding": "ASSETS",
