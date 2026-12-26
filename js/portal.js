@@ -14,7 +14,8 @@ const Portal = {
     const app=document.getElementById('app');
     app.innerHTML='<div class="card">Loading StreetHub…</div>';
     try{
-      const [cats,units]=await Promise.all([this.api('/categories'),this.api('/units')]);
+      const [cats,units,config]=await Promise.all([this.api('/categories'),this.api('/units'),this.api('/auth/config')]);
+      this.googleClientId=config.googleClientId;
       this.categories=cats.categories||[];this.units=units.units||[];
       try{const m=await this.api('/me');this.user=m.user;}catch(_){this.user=null;}
       if(!this.user){this.loginScreen();return;}
@@ -45,7 +46,43 @@ const Portal = {
   loginScreen(){
     this.pendingPassword='';
     document.getElementById('bottom-nav').innerHTML='';
+    this.credential='';
+    if(this.googleClientId){this.googleScreen();return;}
     document.getElementById('app').innerHTML='<section class="card" role="dialog" aria-label="Sign in"><h2>StreetHub sign in</h2><div class="form-group"><label>Phone number</label><input id="login-phone" class="form-control" inputmode="numeric" autocomplete="username" maxlength="10" placeholder="10-digit mobile number"></div><div class="form-group"><label>Password</label><input id="login-password" type="password" class="form-control" autocomplete="current-password" maxlength="128" placeholder="At least 8 characters"></div><button class="btn btn-outline btn-block" onclick="Portal.startRegister()">Register</button><button class="btn btn-primary btn-block" onclick="Portal.signIn()">Sign in</button><p class="text-muted">Forgot your password? Ask the StreetHub admin for a temporary one.</p></section>';
+  },
+  googleScreen(){
+    document.getElementById('app').innerHTML='<section class="card" role="dialog" aria-label="Sign in"><h2>StreetHub sign in</h2><p class="text-muted">Sign in or register with your Google account.</p><div id="google-button"></div></section>';
+    const show=()=>{
+      google.accounts.id.initialize({client_id:this.googleClientId,callback:r=>this.googleSignedIn(r.credential)});
+      google.accounts.id.renderButton(document.getElementById('google-button'),{theme:'outline',size:'large',text:'continue_with',width:260});
+    };
+    if(window.google?.accounts?.id){show();return;}
+    const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.async=true;s.onload=show;
+    s.onerror=()=>this.toast('Could not load Google sign-in. Check your connection and reload.');
+    document.head.appendChild(s);
+  },
+  async googleSignedIn(credential){
+    this.credential=credential;
+    try{
+      const r=await this.api('/auth/verify','POST',{credential,mode:'login'});
+      if(r.needsPhone){this.authScreen();return;}
+      if(r.needsAdminCode){this.pendingPhone=r.phone;await this.authRegistration(r.phone);this.adminForm();return;}
+      if(r.pending){this.toast('Your account is awaiting admin approval');return;}
+      await this.init();
+    }catch(e){this.toast(e.message);}
+  },
+  adminForm(){
+    document.getElementById('auth-role').value='admin';this.toggleVendorJoin();document.getElementById('auth-name').value='Administrator';
+  },
+  linkScreen(){
+    document.getElementById('app').innerHTML='<section class="card"><h2>This number already has an account</h2><p>Enter its password, or a temporary password from the admin, to connect your Google account.</p><div class="form-group"><label>Password</label><input id="link-password" type="password" class="form-control" maxlength="128"></div><button class="btn btn-primary btn-block" onclick="Portal.linkAccount()">Connect Google account</button><button class="btn btn-outline btn-block" onclick="Portal.loginScreen()">Back</button></section>';
+  },
+  async linkAccount(){
+    try{
+      const r=await this.api('/auth/verify','POST',{credential:this.credential,mode:'link',phone:this.pendingPhone,password:document.getElementById('link-password').value});
+      if(r.pending){this.loginScreen();this.toast('Connected. Your account is awaiting admin approval');return;}
+      await this.init();
+    }catch(e){this.toast(e.message);}
   },
   readLogin(){
     const phone=document.getElementById('login-phone').value.trim(),password=document.getElementById('login-password').value;
@@ -55,14 +92,13 @@ const Portal = {
     return {phone,password};
   },
   startRegister(){
-    const x=this.readLogin();if(!x)return;
-    this.authScreen();document.getElementById('auth-phone').value=x.phone;
+    this.pendingPassword='';this.authScreen();
   },
   async signIn(){
     const x=this.readLogin();if(!x)return;
     try{
       const r=await this.api('/auth/verify','POST',{...x,mode:'login'});
-      if(r.needsAdminCode){await this.authRegistration(x.phone);document.getElementById('auth-role').value='admin';this.toggleVendorJoin();document.getElementById('auth-name').value='Administrator';return;}
+      if(r.needsAdminCode){await this.authRegistration(x.phone);document.getElementById('auth-role').value='admin';this.toggleVendorJoin();document.getElementById('auth-name').value='Administrator';document.getElementById('auth-password').value=x.password;return;}
       if(r.mustChange){document.getElementById('app').innerHTML='<section class="card"><h2>Choose a new password</h2><div class="form-group"><label>New password</label><input id="new-password" type="password" class="form-control" autocomplete="new-password" maxlength="128" placeholder="At least 8 characters"></div><button class="btn btn-primary btn-block" onclick="Portal.changePassword()">Save password</button></section>';return;}
       if(r.pending){this.toast('Your account is awaiting admin approval');return;}
       await this.init();
@@ -102,7 +138,7 @@ const Portal = {
   async authRegistration(phone){
     this.pendingPhone=phone;
     const app=document.getElementById('app');
-    app.innerHTML='<section class="card"><h2>Complete your StreetHub sign-in</h2><p>No OTP or SMS is used.</p><div class="form-group"><label>Your name</label><input id="auth-name" class="form-control" placeholder="Full name"></div><div class="form-group"><label>Account type</label><select id="auth-role" class="form-control" onchange="Portal.toggleVendorJoin()"><option value="resident">Resident / Buyer</option><option value="vendor">Vendor</option><option value="admin">Admin</option></select></div><div id="auth-admin-group" class="form-group" style="display:none"><label>Admin access code</label><input id="auth-admin-code" type="password" class="form-control" autocomplete="current-password" placeholder="Admin-only passcode"></div><div id="auth-unit-group"><div class="form-group"><label>Apartment</label><select id="auth-apartment" class="form-control" onchange="Portal.updateTowerOptions()"><option value="">Choose apartment</option>'+[...new Set(this.units.map(u=>u.apartment))].sort().map(a=>'<option value="'+this.esc(a)+'">'+this.esc(a)+'</option>').join('')+'</select></div><div class="form-group"><label>Tower</label><select id="auth-tower" class="form-control" onchange="Portal.updateFlatOptions()" disabled><option value="">Choose tower</option></select></div><div class="form-group"><label>Apartment number</label><select id="auth-unit" class="form-control" disabled><option value="">Choose flat number</option></select></div></div><div id="auth-vendor-group" style="display:none"><p class="text-muted">No apartment or flat details are required. Admin approval is needed before you can use your vendor account.</p><div class="form-group"><label>Store type</label><select id="auth-vendor-category" class="form-control"><option value="">Choose store type</option>'+this.categories.map(c=>'<option value="'+this.esc(c.id)+'">'+this.esc(c.name)+'</option>').join('')+'</select></div><div class="form-group"><label>Store name</label><input id="auth-vendor-store" class="form-control" maxlength="100" placeholder="Name of your shop"></div></div><button class="btn btn-primary btn-block" onclick="Portal.verifyAuth()">Continue & register</button><button class="btn btn-outline btn-block" onclick="Portal.authScreen()">Back</button></section>';
+    app.innerHTML='<section class="card"><h2>Complete your StreetHub sign-in</h2><p>No OTP or SMS is used.</p><div class="form-group"><label>Your name</label><input id="auth-name" class="form-control" placeholder="Full name"></div>'+(this.credential?'':'<div class="form-group"><label>Choose a password</label><input id="auth-password" type="password" class="form-control" autocomplete="new-password" maxlength="128" placeholder="At least 8 characters"></div>')+'<div class="form-group"><label>Account type</label><select id="auth-role" class="form-control" onchange="Portal.toggleVendorJoin()"><option value="resident">Resident / Buyer</option><option value="vendor">Vendor</option><option value="admin">Admin</option></select></div><div id="auth-admin-group" class="form-group" style="display:none"><label>Admin access code</label><input id="auth-admin-code" type="password" class="form-control" autocomplete="current-password" placeholder="Admin-only passcode"></div><div id="auth-unit-group"><div class="form-group"><label>Apartment</label><select id="auth-apartment" class="form-control" onchange="Portal.updateTowerOptions()"><option value="">Choose apartment</option>'+[...new Set(this.units.map(u=>u.apartment))].sort().map(a=>'<option value="'+this.esc(a)+'">'+this.esc(a)+'</option>').join('')+'</select></div><div class="form-group"><label>Tower</label><select id="auth-tower" class="form-control" onchange="Portal.updateFlatOptions()" disabled><option value="">Choose tower</option></select></div><div class="form-group"><label>Apartment number</label><select id="auth-unit" class="form-control" disabled><option value="">Choose flat number</option></select></div></div><div id="auth-vendor-group" style="display:none"><p class="text-muted">No apartment or flat details are required. Admin approval is needed before you can use your vendor account.</p><div class="form-group"><label>Store type</label><select id="auth-vendor-category" class="form-control"><option value="">Choose store type</option>'+this.categories.map(c=>'<option value="'+this.esc(c.id)+'">'+this.esc(c.name)+'</option>').join('')+'</select></div><div class="form-group"><label>Store name</label><input id="auth-vendor-store" class="form-control" maxlength="100" placeholder="Name of your shop"></div></div><button class="btn btn-primary btn-block" onclick="Portal.verifyAuth()">Continue & register</button><button class="btn btn-outline btn-block" onclick="Portal.authScreen()">Back</button></section>';
   },
   updateTowerOptions(){
     const apartment=document.getElementById('auth-apartment')?.value||'';
@@ -128,7 +164,8 @@ const Portal = {
     document.getElementById('auth-admin-group').style.display=a?'block':'none';
   },
   async verifyAuth(){
-    const phone=this.pendingPhone;
+    const phone=this.pendingPhone,password=document.getElementById('auth-password')?.value||'';
+    if(!this.credential&&password.length<8){this.toast('Password must be at least 8 characters');return;}
     const adminCode=document.getElementById('auth-admin-code')?.value||'',name=document.getElementById('auth-name').value.trim();
     const role=document.getElementById('auth-role').value,unitId=document.getElementById('auth-unit').value;
     const storeName=document.getElementById('auth-vendor-store')?.value.trim()||'';
@@ -138,7 +175,8 @@ const Portal = {
     if(role==='admin'&&!adminCode){this.toast('Enter the Admin access code');return;}
     
     try{
-      const r=await this.api('/auth/verify','POST',{phone,password:this.pendingPassword,name,role,unitId:role==='resident'?Number(unitId):null,storeName,categoryId,adminCode});
+      const r=await this.api('/auth/verify','POST',{phone,password,credential:this.credential,name,role,unitId:role==='resident'?Number(unitId):null,storeName,categoryId,adminCode});
+      if(r.needsLink){this.linkScreen();return;}
       if(r.pending){document.getElementById('app').innerHTML='<div class="card"><h2>Registration received</h2><p>Your account is awaiting admin approval. You can sign in after approval.</p><button class="btn btn-outline btn-block" onclick="Portal.loginScreen()">Return</button></div>';return;}
       await this.init();
     }catch(e){this.toast(e.message);}
