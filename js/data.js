@@ -241,6 +241,40 @@ const SHOPS = [
   },
 ];
 
+/** Common medicines residents usually order – used for quick-order dropdown on medical shops */
+const COMMON_MEDICINES = [
+  { id: 'm01', category: 'Fever & Pain', name: 'Crocin Advance', weight: '15 tabs', mrp: 30, price: 28 },
+  { id: 'm02', category: 'Fever & Pain', name: 'Dolo 650', weight: '15 tabs', mrp: 35, price: 32 },
+  { id: 'm03', category: 'Fever & Pain', name: 'Paracetamol 500', weight: '10 tabs', mrp: 15, price: 12 },
+  { id: 'm04', category: 'Fever & Pain', name: 'Combiflam', weight: '20 tabs', mrp: 45, price: 42 },
+  { id: 'm05', category: 'Fever & Pain', name: 'Saridon', weight: '10 tabs', mrp: 40, price: 36 },
+  { id: 'm06', category: 'Cold & Cough', name: 'Vicks VapoRub', weight: '25 g', mrp: 95, price: 88 },
+  { id: 'm07', category: 'Cold & Cough', name: 'Vicks Action 500', weight: '10 tabs', mrp: 35, price: 32 },
+  { id: 'm08', category: 'Cold & Cough', name: 'Benadryl Cough Syrup', volume: '100 ml', mrp: 120, price: 110 },
+  { id: 'm09', category: 'Cold & Cough', name: 'Ascoril LS', volume: '100 ml', mrp: 140, price: 128 },
+  { id: 'm10', category: 'Cold & Cough', name: 'Cetrizine 10mg', weight: '10 tabs', mrp: 20, price: 16 },
+  { id: 'm11', category: 'Stomach', name: 'Digene', weight: '15 tabs', mrp: 30, price: 26 },
+  { id: 'm12', category: 'Stomach', name: 'Pudin Hara', volume: '30 ml', mrp: 45, price: 40 },
+  { id: 'm13', category: 'Stomach', name: 'ORS (Electral)', weight: '1 sachet', mrp: 20, price: 18 },
+  { id: 'm14', category: 'Stomach', name: 'Eldoper', weight: '10 tabs', mrp: 25, price: 22 },
+  { id: 'm15', category: 'Stomach', name: 'Gelusil', weight: '10 tabs', mrp: 22, price: 18 },
+  { id: 'm16', category: 'First Aid', name: 'Savlon Antiseptic', volume: '100 ml', mrp: 85, price: 78 },
+  { id: 'm17', category: 'First Aid', name: 'Dettol Liquid', volume: '100 ml', mrp: 70, price: 65 },
+  { id: 'm18', category: 'First Aid', name: 'Band-Aid (10 pcs)', weight: '10 strips', mrp: 35, price: 30 },
+  { id: 'm19', category: 'First Aid', name: 'Betadine Ointment', weight: '20 g', mrp: 60, price: 55 },
+  { id: 'm20', category: 'Vitamins', name: 'Limcee Vitamin C', weight: '15 tabs', mrp: 30, price: 26 },
+  { id: 'm21', category: 'Vitamins', name: 'Becosules', weight: '20 tabs', mrp: 45, price: 40 },
+  { id: 'm22', category: 'Vitamins', name: 'Zincovit', weight: '15 tabs', mrp: 55, price: 48 },
+  { id: 'm23', category: 'Allergy', name: 'Allegra 120', weight: '10 tabs', mrp: 120, price: 110 },
+  { id: 'm24', category: 'Allergy', name: 'Avil 25', weight: '10 tabs', mrp: 15, price: 12 },
+  { id: 'm25', category: 'Skin', name: 'Soframycin Cream', weight: '20 g', mrp: 45, price: 40 },
+  { id: 'm26', category: 'Skin', name: 'Candid Cream', weight: '15 g', mrp: 80, price: 72 },
+  { id: 'm27', category: 'Baby', name: 'Johnson Baby Oil', volume: '100 ml', mrp: 120, price: 110 },
+  { id: 'm28', category: 'Baby', name: 'Calpol 250 Syrup', volume: '60 ml', mrp: 45, price: 40 },
+  { id: 'm29', category: 'Other', name: 'Volini Gel', weight: '30 g', mrp: 120, price: 108 },
+  { id: 'm30', category: 'Other', name: 'Iodex', weight: '40 g', mrp: 90, price: 82 },
+];
+
 const PRODUCTS = {
   1: [
     { id: 101, category: 'Staples', name: 'Sona Masoori Rice', weight: '5 kg', mrp: 320, price: 299, stock: 40 },
@@ -267,24 +301,11 @@ const PRODUCTS = {
     { id: 306, category: 'Vegetables', name: 'Carrot', weight: '500 g', mrp: 30, price: 25, stock: 35 },
     { id: 307, category: 'Vegetables', name: 'Beans', weight: '500 g', mrp: 45, price: 38, stock: 25 },
   ],
-  4: [
-    { id: 401, category: 'OTC', name: 'Crocin Advance', weight: '15 tabs', mrp: 30, price: 28, stock: 50 },
-    { id: 402, category: 'OTC', name: 'Dolo 650', weight: '15 tabs', mrp: 35, price: 32, stock: 45 },
-    { id: 403, category: 'Personal Care', name: 'Savlon Antiseptic', volume: '100 ml', mrp: 85, price: 78, stock: 20 },
-  ],
-  5: [
-    { id: 501, category: 'OTC', name: 'Combiflam', weight: '20 tabs', mrp: 45, price: 42, stock: 25 },
-    { id: 502, category: 'OTC', name: 'Vicks VapoRub', weight: '25 g', mrp: 95, price: 88, stock: 30 },
-  ],
-  6: [
-    { id: 601, category: 'OTC', name: 'Crocin Advance', weight: '15 tabs', mrp: 30, price: 28, stock: 60 },
-    { id: 602, category: 'OTC', name: 'Dolo 650', weight: '15 tabs', mrp: 35, price: 32, stock: 55 },
-    { id: 603, category: 'Baby', name: 'Johnson Baby Oil', volume: '100 ml', mrp: 120, price: 110, stock: 15 },
-    { id: 604, category: 'Personal Care', name: 'Savlon Antiseptic', volume: '100 ml', mrp: 85, price: 78, stock: 25 },
-  ],
-  7: [
-    { id: 701, category: 'OTC', name: 'Paracetamol 500', weight: '10 tabs', mrp: 15, price: 12, stock: 40 },
-  ],
+  // Medical shops share the common medicines list (shop-specific ids)
+  4: COMMON_MEDICINES.map((m, i) => ({ ...m, id: 400 + i + 1, stock: 30 + (i % 20) })),
+  5: COMMON_MEDICINES.map((m, i) => ({ ...m, id: 500 + i + 1, stock: 25 + (i % 15) })),
+  6: COMMON_MEDICINES.map((m, i) => ({ ...m, id: 600 + i + 1, stock: 40 + (i % 25) })),
+  7: COMMON_MEDICINES.map((m, i) => ({ ...m, id: 700 + i + 1, stock: 20 + (i % 12) })),
   8: [
     { id: 801, category: 'Hot', name: 'Filter Coffee', weight: '', mrp: 25, price: 20, stock: 999 },
     { id: 802, category: 'Hot', name: 'Cutting Chai', weight: '', mrp: 15, price: 12, stock: 999 },
