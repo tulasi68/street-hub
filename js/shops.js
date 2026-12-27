@@ -48,17 +48,29 @@ const Shops = {
     }
   },
 
+  /** Catalogue products + user-added custom medicines for medical shops */
+  getMedicalProducts(shopId) {
+    const base = getProducts(shopId) || [];
+    const custom = State.getCustomMedicines() || [];
+    // Custom first so newly added ones are easy to find; avoid name duplicates
+    const baseNames = new Set(base.map(p => p.name.toLowerCase()));
+    const extras = custom.filter(c => !baseNames.has(c.name.toLowerCase()));
+    return [...extras, ...base];
+  },
+
   showProductCatalogue(shop) {
-    const products = getProducts(shop.id);
+    const isMedical = shop.category === 'medical';
+    const products = isMedical ? this.getMedicalProducts(shop.id) : getProducts(shop.id);
     const categories = ['All', ...new Set(products.map(p => p.category).filter(Boolean))];
     let filter = 'All';
-    const isMedical = shop.category === 'medical';
 
     const app = document.getElementById('app');
     UI.renderBottomNav('home');
 
     const renderList = () => {
       const filtered = filter === 'All' ? products : products.filter(p => p.category === filter);
+      const customCount = (State.getCustomMedicines() || []).length;
+
       app.innerHTML = `
         <div class="flex-between mb-12">
           ${UI.backButton(`Shops.showCategory('${shop.category}')`)}
@@ -73,24 +85,54 @@ const Shops = {
 
         ${isMedical ? `
         <div class="card" style="background:#f0fdfa; border-color:#99f6e4;">
-          <h3 style="margin-bottom:10px; font-size:0.95rem;">💊 Quick order medicines</h3>
-          <p class="text-muted" style="font-size:0.8rem; margin-bottom:12px;">Select from medicines residents usually order, set quantity, and add to cart.</p>
+          <h3 style="margin-bottom:8px; font-size:0.95rem;">💊 Quick order medicines</h3>
+          <p class="text-muted" style="font-size:0.8rem; margin-bottom:12px;">Pick from the list or type a new medicine — new ones stay available for next time.</p>
+
           <div class="form-group" style="margin-bottom:10px;">
-            <label>Medicine</label>
+            <label>Select from list</label>
             <select id="med-select" class="form-control">
               <option value="">— Choose a medicine —</option>
               ${products.map(p => `
-                <option value="${p.id}">${p.name}${p.weight || p.volume ? ' (' + (p.weight || p.volume) + ')' : ''} · ${UI.formatPrice(p.price)}</option>
+                <option value="${p.id}">${p.custom ? '★ ' : ''}${p.name}${p.weight || p.volume ? ' (' + (p.weight || p.volume) + ')' : ''} · ${UI.formatPrice(p.price)}</option>
               `).join('')}
             </select>
           </div>
+
           <div class="form-group" style="margin-bottom:12px;">
             <label>Quantity</label>
             <div style="display:flex; align-items:center; gap:10px;">
               <input type="number" id="med-qty" class="form-control" value="1" min="1" max="20" style="width:90px;" />
-              <button class="btn btn-primary" style="flex:1;" onclick="Shops.addFromDropdown(${shop.id}, '${shop.name.replace(/'/g, "\\'")}')">+ Add to cart</button>
+              <button class="btn btn-primary" style="flex:1;" onclick="Shops.addFromDropdown(${shop.id}, '${shop.name.replace(/'/g, "\\'")}')">+ Add selected</button>
             </div>
           </div>
+
+          <hr style="border:none; border-top:1px solid #99f6e4; margin:14px 0;" />
+
+          <h4 style="font-size:0.88rem; margin-bottom:8px;">Or type a new medicine</h4>
+          <div class="form-group" style="margin-bottom:8px;">
+            <label>Medicine name</label>
+            <input type="text" id="med-new-name" class="form-control" placeholder="e.g. Azithromycin 500" />
+          </div>
+          <div style="display:flex; gap:8px; margin-bottom:8px;">
+            <div class="form-group" style="flex:1; margin-bottom:0;">
+              <label>Pack / size</label>
+              <input type="text" id="med-new-pack" class="form-control" placeholder="e.g. 10 tabs" />
+            </div>
+            <div class="form-group" style="width:100px; margin-bottom:0;">
+              <label>Price ₹</label>
+              <input type="number" id="med-new-price" class="form-control" placeholder="0" min="0" step="1" />
+            </div>
+            <div class="form-group" style="width:70px; margin-bottom:0;">
+              <label>Qty</label>
+              <input type="number" id="med-new-qty" class="form-control" value="1" min="1" max="20" />
+            </div>
+          </div>
+          <button class="btn btn-success btn-block" onclick="Shops.addCustomMedicine(${shop.id}, '${shop.name.replace(/'/g, "\\'")}')">
+            + Save & add to cart
+          </button>
+          <p class="text-muted" style="font-size:0.72rem; margin-top:8px; text-align:center;">
+            Saved medicines appear with ★ in the list above (${customCount} saved)
+          </p>
         </div>
         ` : ''}
 
@@ -105,7 +147,7 @@ const Shops = {
             filtered.map(p => `
               <div class="product-item">
                 <div class="product-info">
-                  <h4>${p.name}</h4>
+                  <h4>${p.custom ? '★ ' : ''}${p.name}</h4>
                   <div class="meta">${[p.weight, p.volume].filter(Boolean).join(' · ') || p.category || ''}</div>
                   <div>
                     <span class="price">${UI.formatPrice(p.price)}</span>
@@ -150,10 +192,11 @@ const Shops = {
       UI.toast('Please select a medicine');
       return;
     }
-    const productId = Number(select.value);
+    const rawId = select.value;
     const qty = Math.max(1, Math.min(20, parseInt(qtyInput?.value, 10) || 1));
-    const products = getProducts(shopId);
-    const product = products.find(p => p.id === productId);
+    const products = this.getMedicalProducts(shopId);
+    // ids can be number (catalogue) or string (custom cm...)
+    const product = products.find(p => String(p.id) === String(rawId));
     if (!product) {
       UI.toast('Medicine not found');
       return;
@@ -161,6 +204,45 @@ const Shops = {
     State.addToCart(product, shopId, shopName, qty);
     if (qtyInput) qtyInput.value = '1';
     if (select) select.value = '';
+    if (State.selectedShop) this.showProductCatalogue(State.selectedShop);
+  },
+
+  addCustomMedicine(shopId, shopName) {
+    const nameEl = document.getElementById('med-new-name');
+    const packEl = document.getElementById('med-new-pack');
+    const priceEl = document.getElementById('med-new-price');
+    const qtyEl = document.getElementById('med-new-qty');
+
+    const name = (nameEl?.value || '').trim();
+    if (!name) {
+      UI.toast('Enter medicine name');
+      return;
+    }
+
+    const pack = (packEl?.value || '').trim();
+    const price = parseFloat(priceEl?.value);
+    const qty = Math.max(1, Math.min(20, parseInt(qtyEl?.value, 10) || 1));
+
+    const med = State.addCustomMedicine({
+      name,
+      weight: pack,
+      price: isNaN(price) ? 0 : price,
+      mrp: isNaN(price) ? 0 : price,
+      category: 'Custom'
+    });
+
+    if (!med) {
+      UI.toast('Could not save medicine');
+      return;
+    }
+
+    State.addToCart(med, shopId, shopName, qty);
+
+    if (nameEl) nameEl.value = '';
+    if (packEl) packEl.value = '';
+    if (priceEl) priceEl.value = '';
+    if (qtyEl) qtyEl.value = '1';
+
     if (State.selectedShop) this.showProductCatalogue(State.selectedShop);
   },
 
