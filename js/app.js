@@ -4,13 +4,8 @@
 const App = {
   init() {
     State.init();
+    UI.renderTopBar();
     this.showHome();
-
-    // Search button
-    document.getElementById('search-btn').addEventListener('click', () => this.openSearch());
-    document.getElementById('notif-btn').addEventListener('click', () => {
-      UI.toast('No new notifications');
-    });
   },
 
   showHome() {
@@ -104,12 +99,14 @@ const App = {
     }
     State.setUser({ name: name || 'Guest', mobile });
     UI.toast('Profile saved');
+    UI.renderTopBar();
     this.showProfile();
   },
 
   logout() {
     State.logout();
     UI.toast('Logged out');
+    UI.renderTopBar();
     this.showProfile();
   },
 
