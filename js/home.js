@@ -10,8 +10,12 @@ const Home = {
 
     app.innerHTML = `
       <div class="card" style="background: linear-gradient(135deg, #0f766e 0%, #0d9488 100%); color: white; border: none;">
-        <h2 style="color:white; margin-bottom:4px;">Hello${State.user ? ', ' + (State.user.name || '') : ''} 👋</h2>
-        <p style="opacity:0.9; font-size:0.9rem;">Your street has ${openCount} places open right now</p>
+        <h2 style="color:white; margin-bottom:6px;">Hello${State.user ? ', ' + (State.user.name || '') : ''} 👋</h2>
+        <p style="opacity:0.95; font-size:0.9rem; line-height:1.45; margin:0;">
+          Discover the shops around your community and support them.
+          Grocery, medical, clinics, services and more — all nearby.
+        </p>
+        <p style="opacity:0.85; font-size:0.8rem; margin-top:10px;">${openCount} places open right now</p>
       </div>
 
       <div class="section-title">What do you need?</div>
