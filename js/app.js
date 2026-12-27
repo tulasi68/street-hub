@@ -41,7 +41,7 @@ const App = {
       app.innerHTML = `
         <div class="card">
           <h2>Profile</h2>
-          <p class="text-muted" style="margin:12px 0;">Sign in with your mobile to save orders and bookings across devices.</p>
+          <p class="text-muted" style="margin:12px 0;">Sign in with your mobile to save orders and bookings on this device.</p>
           <div class="form-group">
             <label>Your name</label>
             <input type="text" id="prof-name" class="form-control" placeholder="Name" />
@@ -53,28 +53,42 @@ const App = {
           <button class="btn btn-primary btn-block" onclick="App.saveProfile()">Save & Continue</button>
           <button class="btn btn-outline btn-block" onclick="Vendor.show()">Vendor catalogue tools / Import catalogue</button>
         </div>
+        <div class="card">
+          <h3>About StreetHub</h3>
+          <p class="text-muted" style="font-size:0.85rem; margin-top:6px;">
+            Discover the shops around your community and support them.
+            Grocery, medical, clinics, services and more — all nearby.
+          </p>
+        </div>
       `;
       return;
     }
 
     app.innerHTML = `
       <div class="card">
-        <h2>${State.user.name || 'User'}</h2>
+        <h2 style="margin-bottom:4px;">${State.user.name || 'User'}</h2>
         <p class="text-muted">+91 ${State.user.mobile}</p>
+        <p style="font-size:0.85rem; color:var(--muted); margin-top:10px;">Orders & bookings are saved on this device.</p>
       </div>
+
       <div class="card">
-        <p style="font-size:0.9rem; color:var(--muted);">Orders & bookings are saved on this device.</p>
-        <button class="btn btn-outline btn-block" onclick="App.logout()">Logout</button>
+        <h3>Account</h3>
+        <button class="btn btn-outline btn-block" style="margin-top:8px; color:#dc2626; border-color:#fecaca;" onclick="App.logout()">
+          Log out
+        </button>
+        <p class="text-muted" style="font-size:0.75rem; margin-top:8px; text-align:center;">Clears your name and cart on this device</p>
       </div>
+
       <div class="card">
         <h3>Vendor tools</h3>
         <p class="text-muted" style="font-size:0.85rem;">Manage a shop, update products and share its catalogue file. All vendor data stays on this phone.</p>
         <button class="btn btn-primary btn-block" onclick="Vendor.show()">Open vendor catalogue tools</button>
       </div>
+
       <div class="card">
         <h3>About StreetHub</h3>
         <p class="text-muted" style="font-size:0.85rem; margin-top:6px;">
-          Your neighbourhood super app for a 2 km street in Bangalore.
+          Discover the shops around your community and support them.
           Grocery, veggies, medical, clinics, salon, scooter repair, resort & brewery — all in one place.
         </p>
       </div>
@@ -96,7 +110,7 @@ const App = {
   logout() {
     State.logout();
     UI.toast('Logged out');
-    this.showHome();
+    this.showProfile();
   },
 
   openSearch(prefill = '') {
