@@ -52,6 +52,7 @@ const Shops = {
     const products = getProducts(shop.id);
     const categories = ['All', ...new Set(products.map(p => p.category).filter(Boolean))];
     let filter = 'All';
+    const isMedical = shop.category === 'medical';
 
     const app = document.getElementById('app');
     UI.renderBottomNav('home');
@@ -69,6 +70,30 @@ const Shops = {
         </div>
 
         ${shop.announcement ? '<div class="card" style="white-space:pre-line;"><strong>Today\'s update</strong><div>' + Vendor.escape(shop.announcement) + '</div></div>' : ''}
+
+        ${isMedical ? `
+        <div class="card" style="background:#f0fdfa; border-color:#99f6e4;">
+          <h3 style="margin-bottom:10px; font-size:0.95rem;">💊 Quick order medicines</h3>
+          <p class="text-muted" style="font-size:0.8rem; margin-bottom:12px;">Select from medicines residents usually order, set quantity, and add to cart.</p>
+          <div class="form-group" style="margin-bottom:10px;">
+            <label>Medicine</label>
+            <select id="med-select" class="form-control">
+              <option value="">— Choose a medicine —</option>
+              ${products.map(p => `
+                <option value="${p.id}">${p.name}${p.weight || p.volume ? ' (' + (p.weight || p.volume) + ')' : ''} · ${UI.formatPrice(p.price)}</option>
+              `).join('')}
+            </select>
+          </div>
+          <div class="form-group" style="margin-bottom:12px;">
+            <label>Quantity</label>
+            <div style="display:flex; align-items:center; gap:10px;">
+              <input type="number" id="med-qty" class="form-control" value="1" min="1" max="20" style="width:90px;" />
+              <button class="btn btn-primary" style="flex:1;" onclick="Shops.addFromDropdown(${shop.id}, '${shop.name.replace(/'/g, "\\'")}')">+ Add to cart</button>
+            </div>
+          </div>
+        </div>
+        ` : ''}
+
         <div class="chips">
           ${categories.map(c => `
             <span class="chip ${c === filter ? 'active' : ''}" data-cat="${c}">${c}</span>
@@ -87,7 +112,7 @@ const Shops = {
                     ${p.mrp && p.mrp > p.price ? `<span class="mrp">${UI.formatPrice(p.mrp)}</span>` : ''}
                   </div>
                 </div>
-                <button class="btn btn-primary btn-sm" onclick='Shops.addProduct(${JSON.stringify(p).replace(/'/g, "&#39;")}, ${shop.id}, "${shop.name.replace(/"/g, '&quot;')}")'>+ Add</button>
+                <button class="btn btn-primary btn-sm" onclick='Shops.addProduct(${JSON.stringify(p).replace(/'/g, "&#39;")}, ${shop.id}, "${shop.name.replace(/"/g, '"')}")'>+ Add</button>
               </div>
             `).join('')
           }
@@ -116,6 +141,27 @@ const Shops = {
     };
 
     renderList();
+  },
+
+  addFromDropdown(shopId, shopName) {
+    const select = document.getElementById('med-select');
+    const qtyInput = document.getElementById('med-qty');
+    if (!select || !select.value) {
+      UI.toast('Please select a medicine');
+      return;
+    }
+    const productId = Number(select.value);
+    const qty = Math.max(1, Math.min(20, parseInt(qtyInput?.value, 10) || 1));
+    const products = getProducts(shopId);
+    const product = products.find(p => p.id === productId);
+    if (!product) {
+      UI.toast('Medicine not found');
+      return;
+    }
+    State.addToCart(product, shopId, shopName, qty);
+    if (qtyInput) qtyInput.value = '1';
+    if (select) select.value = '';
+    if (State.selectedShop) this.showProductCatalogue(State.selectedShop);
   },
 
   addProduct(product, shopId, shopName) {
