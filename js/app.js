@@ -46,7 +46,7 @@ const App = {
             <input type="tel" id="prof-mobile" class="form-control" placeholder="10-digit mobile" maxlength="10" />
           </div>
           <button class="btn btn-primary btn-block" onclick="App.saveProfile()">Save & Continue</button>
-          <button class="btn btn-outline btn-block" onclick="Vendor.show()">Vendor catalogue tools / Import catalogue</button>
+          <button class="btn btn-outline btn-block" onclick="Portal.init()">Vendor / Admin sign in</button>
         </div>
         <div class="card">
           <h3>About StreetHub</h3>
@@ -75,9 +75,8 @@ const App = {
       </div>
 
       <div class="card">
-        <h3>Vendor tools</h3>
-        <p class="text-muted" style="font-size:0.85rem;">Manage a shop, update products and share its catalogue file. All vendor data stays on this phone.</p>
-        <button class="btn btn-primary btn-block" onclick="Vendor.show()">Open vendor catalogue tools</button>
+        <h3>Shopkeepers</h3>
+        <button class="btn btn-outline btn-block" onclick="Portal.init()">Vendor / Admin sign in</button>
       </div>
 
       <div class="card">
