@@ -146,7 +146,15 @@ export default {
  async fetch(req, env) {
   const url = new URL(req.url), path = url.pathname, method = req.method;
   if (method === "OPTIONS") return new Response(null,{headers:{"access-control-allow-origin":url.origin,"access-control-allow-credentials":"true","access-control-allow-methods":"GET,POST,PUT,PATCH,DELETE,OPTIONS","access-control-allow-headers":"content-type"}});
-  if (!path.startsWith("/api/")) return env.ASSETS ? env.ASSETS.fetch(req) : new Response("StreetHub API");
+  if (!path.startsWith("/api/")) {
+   if (!env.ASSETS) return new Response("StreetHub API");
+   const page = await env.ASSETS.fetch(req), shopId = url.searchParams.get("shop");
+   if (path !== "/" || !shopId) return page;
+   const shop = await env.DB.prepare("SELECT s.* FROM stores s LEFT JOIN users v ON v.id=s.vendor_id WHERE s.id=? AND (s.vendor_id IS NULL OR (v.status='approved' AND s.published_json IS NOT NULL))").bind(shopId).first();
+   if (!shop) return page;
+   const title = storePublic(shop).name + " on StreetHub";
+   return new HTMLRewriter().on('meta[property="og:title"]', { element(e) { e.setAttribute("content", title); } }).transform(page);
+  }
   try {
    if (method==="POST" && path==="/api/auth/start") {
     const b=await body(req), phone=String(b.phone||"");
