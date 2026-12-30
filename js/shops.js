@@ -496,7 +496,7 @@ const Shops = {
       </div>
 
       <button class="btn btn-success btn-block" onclick='Shops.confirmVenue(${JSON.stringify(pkg).replace(/'/g, "&#39;")}, ${shopId})'>
-        Confirm ${pkg.price === 0 ? 'Reservation' : 'Booking Request'}
+        Save preview request
       </button>
     `;
   },
