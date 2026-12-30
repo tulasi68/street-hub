@@ -92,7 +92,7 @@ async function googleAuth(b, env) {
     home = await residentHome(env,b);
     if (!home) return fail("Select your apartment and enter your apartment number");
   }
-  const status = role === "resident" ? "approved" : "pending";
+  const status = "pending";
   stmts.push(env.DB.prepare("INSERT INTO users(id,phone,name,role,unit_id,floor,status,google_sub,phone_verified_at) VALUES(?,?,?,?,?,?,?,?,?)").bind(uid,phone,name,role,home.unitId,home.floor,status,g.sub,now()));
   if (role === "vendor") {
     const storeName = String(b.storeName||"").trim(), categoryId = String(b.categoryId||"");
@@ -168,6 +168,7 @@ export default {
     if(!phoneOK(phone)) return fail("Enter a valid 10-digit Indian mobile number");
     const account=String(env.TWILIO_ACCOUNT_SID||""), auth=String(env.TWILIO_AUTH_TOKEN||""), service=String(env.TWILIO_VERIFY_SERVICE_SID||"");
     if(!account||!auth||!service) return fail("SMS verification is not configured. Registration and mobile-number changes are temporarily unavailable; existing password sign-in remains available.",503);
+    await env.DB.prepare("DELETE FROM phone_verification_requests WHERE created_at<datetime('now','-1 day')").run();
     const recent=await env.DB.prepare("SELECT COUNT(*) AS count FROM phone_verification_requests WHERE phone=? AND created_at>=datetime('now','-10 minutes')").bind(phone).first();
     if(Number(recent?.count||0)>=3) return fail("Too many verification requests. Please wait 10 minutes before trying again.",429);
     const response=await fetch("https://verify.twilio.com/v2/Services/"+encodeURIComponent(service)+"/Verifications",{method:"POST",headers:{authorization:"Basic "+btoa(account+":"+auth),"content-type":"application/x-www-form-urlencoded"},body:new URLSearchParams({To:"+91"+phone,Channel:"sms"})});
@@ -245,7 +246,7 @@ export default {
           if(!category) return fail("Choose a valid store type");
         }
         const uid=id();
-        await env.DB.prepare("INSERT INTO users(id,phone,name,role,unit_id,floor,status,phone_verified_at) VALUES(?,?,?,?,?,?,?,?)").bind(uid,phone,name,role,home.unitId,home.floor,role==="resident"?"approved":"pending",now()).run();
+        await env.DB.prepare("INSERT INTO users(id,phone,name,role,unit_id,floor,status,phone_verified_at) VALUES(?,?,?,?,?,?,?,?)").bind(uid,phone,name,role,home.unitId,home.floor,"pending",now()).run();
         if(role==="vendor") {
           await env.DB.prepare("INSERT INTO vendor_store_requests(id,vendor_id,store_name,category_id) VALUES(?,?,?,?)").bind(id(),uid,String(b.storeName).trim(),String(b.categoryId)).run();
         }
@@ -475,6 +476,7 @@ export default {
    if(path==="/api/orders" && method==="POST" && user.role==="resident") {
     const b=await body(req), store=await env.DB.prepare("SELECT * FROM stores WHERE id=?").bind(String(b.storeId||"")).first();
     if(!store||!store.vendor_id||!store.is_open||!store.published_json) return fail("This store is not accepting orders",409);
+    if(store.category_id==="pharmacy") return fail("Pharmacy ordering is paused until pharmacist and licence verification is completed by the community administrator.",403);
     const catalogue=JSON.parse(store.published_json), items=[], seenProducts=new Set();
     if(!Array.isArray(b.items)||b.items.length===0||b.items.length>100) return fail("Cart must contain between 1 and 100 products");
     for(const requested of b.items) {
