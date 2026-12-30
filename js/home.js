@@ -9,6 +9,7 @@ const Home = {
     const openCount = SHOPS.filter(s => s.status === 'open').length;
 
     app.innerHTML = `
+      <div class="card" role="note"><strong>Sample preview only</strong><p class="text-muted" style="margin:6px 0 0;">Shops and prices below are demo data. Preview orders and bookings stay on this device and are not sent to vendors. Use the community marketplace sign-in for live stores and real orders.</p></div>
       <div class="card" style="background: linear-gradient(135deg, #0f766e 0%, #0d9488 100%); color: white; border: none;">
         <h2 style="color:white; margin-bottom:6px;">Hello${State.user ? ', ' + (State.user.name || '') : ''} 👋</h2>
         <p style="opacity:0.95; font-size:0.9rem; line-height:1.45; margin:0;">
