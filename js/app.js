@@ -5,7 +5,7 @@ const App = {
   init() {
     State.init();
     UI.renderTopBar();
-    this.showHome();
+    Portal.init();
   },
 
   showHome() {
