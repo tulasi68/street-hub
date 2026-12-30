@@ -36,7 +36,7 @@ const App = {
       app.innerHTML = `
         <div class="card">
           <h2>Profile</h2>
-          <p class="text-muted" style="margin:12px 0;">Sign in with your mobile to save orders and bookings on this device.</p>
+          <p class="text-muted" style="margin:12px 0;">This is a local preview profile. It does not create a community marketplace account or sync orders.</p>
           <div class="form-group">
             <label>Your name</label>
             <input type="text" id="prof-name" class="form-control" placeholder="Name" />
@@ -45,8 +45,8 @@ const App = {
             <label>Mobile number</label>
             <input type="tel" id="prof-mobile" class="form-control" placeholder="10-digit mobile" maxlength="10" />
           </div>
-          <button class="btn btn-primary btn-block" onclick="App.saveProfile()">Save & Continue</button>
-          <button class="btn btn-outline btn-block" onclick="Portal.init()">Vendor / Admin sign in</button>
+          <button class="btn btn-outline btn-block" onclick="App.saveProfile()">Save local preview profile</button>
+          <button class="btn btn-primary btn-block" onclick="Portal.init()">Sign in or create a community account</button>
         </div>
         <div class="card">
           <h3>About StreetHub</h3>
@@ -63,7 +63,8 @@ const App = {
       <div class="card">
         <h2 style="margin-bottom:4px;">${State.user.name || 'User'}</h2>
         <p class="text-muted">+91 ${State.user.mobile}</p>
-        <p style="font-size:0.85rem; color:var(--muted); margin-top:10px;">Orders & bookings are saved on this device.</p>
+        <p style="font-size:0.85rem; color:var(--muted); margin-top:10px;">This preview profile is stored on this device only. It is separate from your authenticated community marketplace account.</p>
+        <button class="btn btn-primary btn-block" onclick="Portal.init()">Open community marketplace</button>
       </div>
 
       <div class="card">
