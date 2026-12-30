@@ -331,20 +331,7 @@ export default {
     return json({ok:true,changes:r.meta.changes});
    }
    if(admin && path==="/api/admin/vendors" && method==="POST") {
-    const b=await body(req),name=String(b.name||"").trim(),phone=String(b.phone||""),storeName=String(b.storeName||"").trim(),categoryId=String(b.categoryId||"");
-    if(!name||name.length>80) return fail("Vendor name must contain 1 to 80 characters");
-    if(!phoneOK(phone)) return fail("Enter a valid 10-digit Indian mobile number");
-    if(!storeName||storeName.length>100) return fail("Store name must contain 1 to 100 characters");
-    const category=await env.DB.prepare("SELECT id FROM store_categories WHERE id=? AND active=1").bind(categoryId).first();
-    if(!category) return fail("Choose a valid store type");
-    const existing=await env.DB.prepare("SELECT id FROM users WHERE phone=?").bind(phone).first();
-    if(existing) return fail("That mobile number is already registered",409);
-    const vendorId=id(),storeId=id();
-    await env.DB.batch([
-      env.DB.prepare("INSERT INTO users(id,phone,name,role,unit_id,status) VALUES(?,?,?,'vendor',NULL,'approved')").bind(vendorId,phone,name),
-      env.DB.prepare("INSERT INTO stores(id,vendor_id,name,category_id,address) VALUES(?,?,?,?,?)").bind(storeId,vendorId,storeName,categoryId,"")
-    ]);
-    return json({ok:true,vendorId,storeId,status:"approved"});
+    return fail("Vendors must register using their own mobile number and complete SMS verification. Admin approval follows registration.",403);
    }
    if(admin && path==="/api/admin/stores" && method==="POST") {
     const b=await body(req); if(!b.name||!b.categoryId) return fail("Store name and type required");
@@ -569,6 +556,7 @@ export default {
    if(path==="/api/profile/phone" && method==="POST") {
     const b=await body(req),phone=String(b.phone||"");
     if(!phoneOK(phone))return fail("Enter a valid 10-digit Indian mobile number");
+    if(user.role==="admin")return fail("Admin mobile-number changes require an administrator configuration update",403);
     if(!(await phoneProof(b.phoneVerificationToken,phone,env)))return fail("Verify the new mobile number by SMS before changing it",401);
     const taken=await env.DB.prepare("SELECT id FROM users WHERE phone=? AND id!=?").bind(phone,user.id).first();
     if(taken)return fail("That mobile number is already registered",409);
