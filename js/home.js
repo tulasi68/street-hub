@@ -30,11 +30,11 @@ const Home = {
           const openShops = getShopsByCategory(c.id).filter(s => s.status === 'open').length;
           const hasClosedOnly = getShopsByCategory(c.id).length > 0 && openShops === 0;
           return `
-            <div class="cat-item" onclick="Home.openCategory('${c.id}')">
+            <button class="cat-item" type="button" aria-label="Browse ${c.label}" onclick="Home.openCategory('${c.id}')">
               <span class="status ${hasClosedOnly ? 'closed' : (openShops ? '' : 'closed')}"></span>
               <span class="emoji">${c.emoji}</span>
               <span class="label">${c.label}</span>
-            </div>
+            </button>
           `;
         }).join('')}
       </div>
