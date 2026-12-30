@@ -322,7 +322,7 @@ const Portal = {
     try{await this.api('/stores/'+storeId+'/messages','POST',{residentId,body:document.getElementById('chat-message').value});this.chat(storeId,residentId);}catch(e){this.toast(e.message);}
   },
   async vendorHome(){
-    this.shell('<div class="page-head"><div><h2>My stores</h2><p class="text-muted">Manage each store separately.</p></div><button class="btn btn-outline btn-sm" onclick="Portal.requestStore()">Add store</button></div>'+(!this.stores.length?'<div class="empty">No stores are assigned to your account yet. Ask the admin to assign one.</div>':this.stores.map(s=>'<section class="card"><div class="flex-between"><h3>'+this.esc(s.name)+'</h3><span class="badge">'+(s.isOpen?'Open':'Closed')+'</span></div><p class="text-muted">'+this.esc(this.categoryName(s.categoryId))+' · '+this.esc(s.address)+'</p><button class="btn btn-primary btn-block" onclick="Portal.editStore(\''+s.id+'\')">Manage this store</button></section>').join('')),'home');
+    this.shell('<div class="page-head"><div><h2>My stores</h2><p class="text-muted">Manage each store separately. Tap the status control to change availability.</p></div><button class="btn btn-outline btn-sm" onclick="Portal.requestStore()">Add store</button></div>'+(!this.stores.length?'<div class="empty">No stores are assigned to your account yet. Ask the admin to assign one.</div>':this.stores.map(s=>'<section class="card"><div class="flex-between"><h3>'+this.esc(s.name)+'</h3><button type="button" class="btn btn-sm '+(s.isOpen?'btn-success':'btn-outline')+'" aria-label="Shop is '+(s.isOpen?'open':'closed')+'. Tap to '+(s.isOpen?'close':'open')+'" onclick="Portal.toggleStore(\''+s.id+'\','+(!s.isOpen)+',true)">'+(s.isOpen?'● Open':'○ Closed')+'</button></div><p class="text-muted">'+this.esc(this.categoryName(s.categoryId))+' · '+this.esc(s.address)+'</p><button class="btn btn-primary btn-block" onclick="Portal.editStore(\''+s.id+'\')">Manage this store</button></section>').join('')),'home');
   },
   async requestStore(){
     const r=await this.api('/vendor/available-stores'),list=r.stores||[];
@@ -367,8 +367,8 @@ const Portal = {
       this.toast('Catalogue published to residents');await this.home();
     }catch(e){this.toast(e.message);}
   },
-  async toggleStore(id,isOpen){
-    try{await this.api('/vendor/stores/'+id+'/status','POST',{isOpen});this.toast(isOpen?'Store reopened':'Store temporarily closed');await this.editStore(id);}catch(e){this.toast(e.message);}
+  async toggleStore(id,isOpen,returnToList=false){
+    try{await this.api('/vendor/stores/'+id+'/status','POST',{isOpen});this.toast(isOpen?'Store is now open':'Store is now closed');await this.refresh();if(returnToList)await this.vendorHome();else await this.editStore(id);}catch(e){this.toast(e.message);}
   },
   addProductV2(id){
     const name=document.getElementById('v2-pname').value.trim(),price=Number(document.getElementById('v2-pprice').value);if(!name||!Number.isFinite(price)||price<0){this.toast('Enter product name and valid price');return;}
