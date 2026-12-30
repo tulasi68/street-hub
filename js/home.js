@@ -18,17 +18,23 @@ const Home = {
         <p style="opacity:0.85; font-size:0.8rem; margin-top:10px;">${openCount} places open right now</p>
       </div>
 
+      <section class="card community-entry" aria-labelledby="community-entry-title">
+        <h3 id="community-entry-title">Your community marketplace</h3>
+        <p class="text-muted">Sign in to browse live shop catalogues, place orders and manage your community account.</p>
+        <button class="btn btn-primary btn-block" type="button" onclick="Portal.init()">Sign in or create an account</button>
+      </section>
+
       <div class="section-title">What do you need?</div>
       <div class="category-grid">
         ${CATEGORIES.map(c => {
           const openShops = getShopsByCategory(c.id).filter(s => s.status === 'open').length;
           const hasClosedOnly = getShopsByCategory(c.id).length > 0 && openShops === 0;
           return `
-            <div class="cat-item" onclick="Home.openCategory('${c.id}')">
+            <button class="cat-item" type="button" aria-label="Browse ${c.label}" onclick="Home.openCategory('${c.id}')">
               <span class="status ${hasClosedOnly ? 'closed' : (openShops ? '' : 'closed')}"></span>
               <span class="emoji">${c.emoji}</span>
               <span class="label">${c.label}</span>
-            </div>
+            </button>
           `;
         }).join('')}
       </div>
@@ -38,13 +44,13 @@ const Home = {
         <a href="#" onclick="Home.openCategory('grocery'); return false;">See all</a>
       </div>
       <div class="chips">
-        <span class="chip active" onclick="Home.quickSearch('milk')">Milk</span>
-        <span class="chip" onclick="Home.quickSearch('tomato')">Tomatoes</span>
-        <span class="chip" onclick="Home.quickSearch('apollo')">Apollo</span>
-        <span class="chip" onclick="Home.quickSearch('malgudi')">Malgudi</span>
-        <span class="chip" onclick="Home.quickSearch('bikaner')">Bikaner</span>
-        <span class="chip" onclick="Home.quickSearch('holiday')">Holiday Village</span>
-        <span class="chip" onclick="Home.quickSearch('lenskart')">Lenskart</span>
+        <button class="chip active" type="button" onclick="Home.quickSearch('milk')">Milk</button>
+        <button class="chip" type="button" onclick="Home.quickSearch('tomato')">Tomatoes</button>
+        <button class="chip" type="button" onclick="Home.quickSearch('apollo')">Apollo</button>
+        <button class="chip" type="button" onclick="Home.quickSearch('malgudi')">Malgudi</button>
+        <button class="chip" type="button" onclick="Home.quickSearch('bikaner')">Bikaner</button>
+        <button class="chip" type="button" onclick="Home.quickSearch('holiday')">Holiday Village</button>
+        <button class="chip" type="button" onclick="Home.quickSearch('lenskart')">Lenskart</button>
       </div>
 
       <div class="section-title">Nearby & Open</div>

@@ -1,104 +1,92 @@
-# StreetHub – Neighbourhood Super App
+# StreetHub – Neighbourhood Marketplace
 
-Mobile-first web app for a dense 2 km street in Bangalore with ~6000 apartments (mostly dual-income IT families).
+StreetHub is a mobile-first neighbourhood marketplace for residents, local vendors and community administrators.
 
-## What it covers
+## Current application
 
-**Product shops**
-- Grocery (reuses patterns from `neighbourhood-store`)
-- Vegetables & Fruits
-- Medical / Pharmacy
-- Tea & Snacks
+The repository contains two experiences while the migration from the original prototype is completed:
 
-**Service shops**
-- Clinics
-- Beauty parlour
-- Haircut salons
-- Scooter / bike repair
+- **Public preview** (`js/home.js`, `js/shops.js`, `js/cart.js`, `js/orders.js`): sample neighbourhood listings and local-device prototype flows.
+- **Authenticated community marketplace** (`js/portal.js`, `worker/index.js`): live store catalogues, role-based resident/vendor/admin experiences and Cloudflare Worker + D1 APIs.
 
-**Venues**
-- Holiday Village Resort (day outing + stay packages)
-- Street Side Brewery (reservations + menu highlights)
+The home and profile screens provide an explicit entry into the authenticated marketplace. A local preview profile is not the same as a registered community account.
 
-## Features in this prototype
+## Roles and workflows
 
-- Category icon grid on Home
-- Shop list per category with Open/Busy/Closed status
-- Product catalogue with category chips + multi-shop cart
-- Service booking flow (time preference + notes)
-- Venue package booking / reservation
-- Global search across shops, products & services
-- Local order & booking history (localStorage)
-- Call & WhatsApp deep links
-- Mobile-first, bottom navigation, sticky cart bar
+### Residents
+- Discover published neighbourhood stores and categories.
+- Browse vendor catalogues and store announcements.
+- Add products to a per-store cart and submit orders.
+- View order history and contact vendors where supported.
+- Register against an apartment and flat in the configured community list.
 
-## Local-only vendor catalogue workflow
+### Vendors
+- Register for admin approval.
+- Manage store details, opening status and announcements.
+- Maintain product catalogues, import CSV files and keep local drafts/backups.
+- Explicitly publish catalogues for residents.
+- Configure UPI/payment links and fulfilment options.
 
-- Vendor profile tools edit shop contact details, UPI ID/payment link, a four-line daily announcement, and product records on that vendor's browser/device.
-- Vendors can add products individually or bulk import a CSV with columns: name, category, weight, price, mrp, stock.
-- Vendors export a JSON catalogue snapshot and share it with buyers (for example, through WhatsApp). Buyers import that file from Profile → Vendor catalogue tools.
-- Catalogue changes do not sync automatically. Buyers need the latest file shared by the vendor. Vendor data, buyer imports, carts, orders and bookings remain in each device's localStorage; there is no central database.
-- Vendors should export a backup before clearing browser data or changing phones. A payment link or UPI ID is shown on the shop catalogue; payments go directly to the vendor.
+### Administrators
+- Review resident and vendor registrations.
+- Approve vendor store requests.
+- Manage stores, users and vendor assignments.
+- Support account recovery workflows.
 
-## How to run
+## Important current limitations
 
-Just open `index.html` in a browser (or serve the folder):
+These are product limitations, not guarantees of production readiness:
+
+- **Phone verification:** SMS/OTP verification is not currently implemented. A phone number entered during registration is not independently verified. Do not treat it as proof of identity.
+- **Resident registration:** resident registration uses the configured apartment list and flat details; those details are not currently verified against an external resident directory.
+- **Vendor approval:** vendor accounts and store requests require administrator approval.
+- **Preview data:** the original public preview uses sample data and localStorage. Preview orders/bookings are not the same as authenticated marketplace orders.
+- **Vendor drafts:** unpublished catalogue drafts are stored on the vendor's device. Publishing is required to make catalogue changes visible to residents.
+- **Payments:** UPI IDs and payment links hand off to third-party payment apps/sites. The application does not itself verify payment settlement.
+- **Medical listings:** product names and prices are vendor-provided catalogue information, not medical advice or prescription validation. Pharmacy orders require appropriate pharmacist checks.
+
+Before a broad public launch, complete identity verification, privacy/security review, payment reconciliation, order-state testing and real-device usability testing.
+
+## Local development
+
+Serve the repository root over HTTP:
 
 ```bash
-# Optional simple server
 npx serve .
 # or
 python3 -m http.server 8080
 ```
 
-Then open http://localhost:8080 (or the port shown).
+Open http://localhost:8080.
 
-No backend required for this prototype – all data is mocked in `js/data.js`.
+The public preview can be explored without a backend. Authenticated marketplace workflows require the configured Cloudflare Worker and D1 database.
 
-## Deploy (Cloudflare Pages or Vercel)
+## Cloudflare deployment
 
-### Cloudflare Pages (recommended – matches your existing stack)
+The repository includes `.github/workflows/deploy-cloudflare.yml` and `wrangler.jsonc`. Configure the required Cloudflare account credentials and Worker/D1 bindings in the deployment environment before enabling production deployment.
 
-```bash
-npm install -g wrangler
-wrangler pages deploy . --project-name=street-hub
-```
+## Validation
 
-Or connect the GitHub repo in the Cloudflare dashboard → Pages → Create project → Connect to Git.
+The GitHub Actions validation workflow checks JavaScript syntax, Worker module syntax and the initial D1 migration. It is a useful baseline, but it does not replace browser-based end-to-end testing.
 
-### Vercel
-
-```bash
-npx vercel
-```
-
-Or import the GitHub repo at vercel.com/new.
-
-## Next steps to production
-
-1. Replace mock data with API (extend your existing Cloudflare D1 + Pages Functions from `neighbourhood-store`).
-2. Wire real OTP auth.
-3. Add shopkeeper / admin dashboards for the new categories.
-4. Multi-shop order routing & status updates.
-5. Proper slot calendar for clinics & salons.
-6. Image uploads for products & repair photos.
-
-## File structure
+## Main files
 
 ```
-street-hub/
-├── index.html
-├── css/style.css
-├── js/
-│   ├── data.js      # Categories, shops, products, services, venues
-│   ├── state.js     # Cart, user, orders (localStorage)
-│   ├── ui.js        # Shared helpers
-│   ├── home.js
-│   ├── shops.js     # Catalogue, services, venues
-│   ├── cart.js
-│   ├── orders.js
-│   └── app.js       # Router + search
-└── README.md
+index.html
+css/
+  style.css
+  theme.css
+js/
+  app.js       # Public preview shell and profile
+  home.js      # Preview discovery and community entry
+  shops.js     # Preview catalogues, services and venues
+  cart.js      # Preview cart/checkout
+  orders.js    # Preview order/booking history
+  portal.js    # Authenticated resident/vendor/admin application
+  state.js     # Preview local state
+  ui.js        # Shared UI helpers
+  share.js     # Store sharing and order hand-off
+worker/
+  index.js     # Cloudflare Worker API
+migrations/    # D1 schema migrations
 ```
-
-Built on the interaction patterns of your existing grocery app so the buyer experience feels familiar.
