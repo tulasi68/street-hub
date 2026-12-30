@@ -28,7 +28,7 @@ const Portal = {
       if(!this.user){this.loginScreen();return;}
       await this.refresh();
       this.home();
-    }catch(e){app.innerHTML='<div class="card"><h2>StreetHub</h2><p>'+this.esc(e.message)+'</p><button class="btn btn-primary" onclick="Portal.init()">Retry</button></div>';}
+    }catch(e){app.innerHTML='<div class="card"><h2>StreetHub</h2><p>'+this.esc(e.message)+'</p><button class="btn btn-primary" onclick="Portal.init()">Retry</button><button class="btn btn-outline btn-block" onclick="App.showHome()">Browse sample preview</button></div>';}
   },
   async refresh(){
     if(!this.user)return;
@@ -55,7 +55,7 @@ const Portal = {
     document.getElementById('bottom-nav').innerHTML='';
     this.credential='';
     if(this.googleClientId){this.googleScreen();return;}
-    document.getElementById('app').innerHTML='<section class="card" role="dialog" aria-label="Sign in"><h2>StreetHub sign in</h2><div class="form-group"><label>Phone number</label><input id="login-phone" class="form-control" inputmode="numeric" autocomplete="username" maxlength="10" placeholder="10-digit mobile number"></div><div class="form-group"><label>Password</label><input id="login-password" type="password" class="form-control" autocomplete="current-password" maxlength="128" placeholder="At least 8 characters"></div><button class="btn btn-outline btn-block" onclick="Portal.startRegister()">Register</button><button class="btn btn-primary btn-block" onclick="Portal.signIn()">Sign in</button><p class="text-muted">Forgot your password? Ask the StreetHub admin for a temporary one.</p><button class="btn btn-outline btn-block" onclick="location.reload()">Back to shops</button></section>';
+    document.getElementById('app').innerHTML='<section class="card" role="dialog" aria-label="Sign in"><h2>StreetHub sign in</h2><div class="form-group"><label>Phone number</label><input id="login-phone" class="form-control" inputmode="numeric" autocomplete="username" maxlength="10" placeholder="10-digit mobile number"></div><div class="form-group"><label>Password</label><input id="login-password" type="password" class="form-control" autocomplete="current-password" maxlength="128" placeholder="At least 8 characters"></div><button class="btn btn-outline btn-block" onclick="Portal.startRegister()">Register</button><button class="btn btn-primary btn-block" onclick="Portal.signIn()">Sign in</button><p class="text-muted">Forgot your password? Ask the StreetHub admin for a temporary one.</p><button class="btn btn-outline btn-block" onclick="App.showHome()">Browse sample preview</button></section>';
   },
   googleScreen(){
     document.getElementById('app').innerHTML='<section class="card" role="dialog" aria-label="Sign in"><h2>StreetHub sign in</h2><p class="text-muted">Sign in or register with your Google account.</p><div id="google-button"></div><button class="btn btn-outline btn-block" onclick="location.reload()">Back to shops</button></section>';
