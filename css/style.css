@@ -421,7 +421,9 @@ body {
 
 
 /* UX accessibility and community entry */
-.chip { font: inherit; }
+.cat-item, .chip { font: inherit; }
+button.cat-item, button.chip { color: inherit; }
+button.cat-item { width: 100%; }
 button.chip { color: inherit; appearance: none; -webkit-appearance: none; }
 .cat-item:focus-visible, .chip:focus-visible, .bottom-nav a:focus-visible,
 .bottom-nav button:focus-visible, .shop-card:focus-visible {
