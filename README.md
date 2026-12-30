@@ -38,12 +38,12 @@ The home and profile screens provide an explicit entry into the authenticated ma
 These are product limitations, not guarantees of production readiness:
 
 - **Phone verification:** New registrations, Google-account linking and mobile-number changes require Twilio Verify SMS OTP. These actions fail closed until all three Twilio Verify secrets are configured. Existing accounts created before this change are not retroactively verified; do not treat their stored phone numbers as proof of identity.
-- **Resident registration:** resident registration uses the configured apartment list and flat details; those details are not currently verified against an external resident directory.
+- **Resident registration:** new resident accounts require administrator approval. Apartment and flat details are not independently verified against an external resident directory.
 - **Vendor approval:** vendor accounts and store requests require administrator approval.
 - **Preview data:** the original public preview uses sample data and localStorage. Preview orders/bookings are not the same as authenticated marketplace orders.
 - **Vendor drafts:** unpublished catalogue drafts are stored on the vendor's device. Publishing is required to make catalogue changes visible to residents.
 - **Payments:** UPI IDs and payment links hand off to third-party payment apps/sites. The application does not itself verify payment settlement.
-- **Medical listings:** product names and prices are vendor-provided catalogue information, not medical advice or prescription validation. Pharmacy orders still require an operational pharmacist/licence review process; the app does not independently verify licences or prescriptions.
+- **Medical listings:** product names and prices are vendor-provided catalogue information, not medical advice or prescription validation. Pharmacy checkout is disabled until an operational pharmacist/licence review process is implemented. The app does not independently verify licences or prescriptions.
 
 Before a broad public launch, complete identity verification, privacy/security review, payment reconciliation, order-state testing and real-device usability testing.
 
