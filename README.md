@@ -9,7 +9,7 @@ The repository contains two experiences while the migration from the original pr
 - **Public preview** (`js/home.js`, `js/shops.js`, `js/cart.js`, `js/orders.js`): sample neighbourhood listings and local-device prototype flows.
 - **Authenticated community marketplace** (`js/portal.js`, `worker/index.js`): live store catalogues, role-based resident/vendor/admin experiences and Cloudflare Worker + D1 APIs.
 
-The home and profile screens provide an explicit entry into the authenticated marketplace. A local preview profile is not the same as a registered community account.
+The authenticated community marketplace is the primary entry point. The sample preview is available as a secondary fallback for exploration only; its carts, orders and bookings are stored on the device and are never sent to vendors. A local preview profile is not the same as a registered community account.
 
 ## Roles and workflows
 
