@@ -36,7 +36,7 @@ Set these as Worker secrets/variables in Cloudflare (never commit them to Git):
 - `TWILIO_AUTH_TOKEN`
 - `TWILIO_VERIFY_SERVICE_SID`
 
-The OTP flow deliberately fails closed until Twilio Verify is configured. The first successful OTP login from `ADMIN_PHONE` creates the single admin account. All other registrations require an apartment/tower/flat entry and remain pending until admin approval.
+SMS verification is required for new registrations, Google-account linking and mobile-number changes. These actions fail closed until all three Twilio Verify secrets are configured; existing password sign-in remains available. SMS requests are limited to three per phone number in a rolling ten-minute window. The first successful OTP registration from `ADMIN_PHONE` creates the single admin account. Other vendor registrations remain pending until admin approval. Accounts created before phone verification was introduced are not retroactively verified; their stored numbers must not be treated as independently verified.
 
 ## Deploy
 
@@ -53,4 +53,5 @@ Do not deploy until the required secrets are configured. The migration is alread
 
 - Browser portal and Worker JavaScript syntax checked.
 - D1 migration applied successfully; tables and seeded store types created.
-- End-to-end OTP, registration, approval, vendor publishing, ordering, payment hand-off and messaging still require a live configured Worker and test accounts.
+- JavaScript syntax and all ordered D1 migrations are checked in CI.
+- End-to-end SMS delivery, OTP verification, registration, approval, vendor publishing, ordering, payment hand-off and messaging still require a live configured Worker, Twilio Verify credentials and test accounts.

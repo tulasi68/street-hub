@@ -1,6 +1,6 @@
 /* StreetHub role-based portal. Vendor drafts/catalogues stay on this device; only explicit publish reaches the marketplace. */
 const Portal = {
-  user:null, stores:[], categories:[], units:[], selectedStore:null,
+  user:null, stores:[], categories:[], units:[], selectedStore:null, phoneVerificationToken:'', otpPurpose:'register', phoneChangeTarget:'',
   esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));},
   money(v){return '₹'+Number(v||0).toFixed(2);},
   statusLabel(status){
@@ -86,7 +86,7 @@ const Portal = {
   },
   async linkAccount(){
     try{
-      const r=await this.api('/auth/verify','POST',{credential:this.credential,mode:'link',phone:this.pendingPhone,password:document.getElementById('link-password').value});
+      const r=await this.api('/auth/verify','POST',{credential:this.credential,mode:'link',phone:this.pendingPhone,password:document.getElementById('link-password').value,phoneVerificationToken:this.phoneVerificationToken});
       if(r.pending){this.loginScreen();this.toast('Connected. Your account is awaiting admin approval');return;}
       await this.init();
     }catch(e){this.toast(e.message);}
@@ -121,7 +121,28 @@ const Portal = {
   async beginAuth(){
     const phone=document.getElementById('auth-phone').value.trim();
     if(!/^[6-9]\d{9}$/.test(phone)){this.toast('Enter a valid 10-digit Indian mobile number');return;}
-    try{await this.api('/auth/start','POST',{phone});this.authRegistration(phone);}
+    try{await this.api('/auth/start','POST',{phone});this.otpPurpose='register';this.phoneChangeTarget='';this.showPhoneOtp(phone);}
+    catch(e){this.toast(e.message);}
+  },
+  showPhoneOtp(phone){
+    this.pendingPhone=phone;
+    document.getElementById('app').innerHTML='<section class="card"><h2>Verify your mobile number</h2><p class="text-muted">Enter the SMS code sent to +91 '+this.esc(phone)+'.</p><div class="form-group"><label>SMS verification code</label><input id="phone-otp-code" class="form-control" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="Enter code"></div><button class="btn btn-primary btn-block" onclick="Portal.verifyPhoneOtp()">Verify mobile number</button><button class="btn btn-outline btn-block" onclick="Portal.loginScreen()">Cancel</button></section>';
+  },
+  async verifyPhoneOtp(){
+    const code=document.getElementById('phone-otp-code')?.value.trim()||'';
+    try{
+      const r=await this.api('/auth/otp/verify','POST',{phone:this.pendingPhone,code});
+      this.phoneVerificationToken=r.phoneVerificationToken;
+      if(this.otpPurpose==='phone-change'){
+        await this.api('/profile/phone','POST',{phone:this.phoneChangeTarget,phoneVerificationToken:this.phoneVerificationToken});
+        this.user.phone=this.phoneChangeTarget;this.phoneChangeTarget='';this.phoneVerificationToken='';this.toast('Verified mobile number updated');await this.profile();
+      }else this.authRegistration(this.pendingPhone);
+    }catch(e){this.toast(e.message);}
+  },
+  async beginPhoneChange(){
+    const phone=document.getElementById('profile-new-phone')?.value.trim()||'';
+    if(!/^[6-9]\d{9}$/.test(phone)){this.toast('Enter a valid 10-digit Indian mobile number');return;}
+    try{await this.api('/auth/start','POST',{phone});this.otpPurpose='phone-change';this.phoneChangeTarget=phone;this.showPhoneOtp(phone);}
     catch(e){this.toast(e.message);}
   },
   async changePassword(){
@@ -145,7 +166,7 @@ const Portal = {
   async authRegistration(phone){
     this.pendingPhone=phone;
     const app=document.getElementById('app');
-    app.innerHTML='<section class="card"><h2>Complete your StreetHub sign-in</h2><p>No OTP or SMS is used.</p><div class="form-group"><label>Your name</label><input id="auth-name" class="form-control" placeholder="Full name"></div>'+(this.credential?'':'<div class="form-group"><label>Choose a password</label><input id="auth-password" type="password" class="form-control" autocomplete="new-password" maxlength="128" placeholder="At least 8 characters"></div>')+'<div class="form-group"><label>Account type</label><select id="auth-role" class="form-control" onchange="Portal.toggleVendorJoin()"><option value="">Choose account type</option><option value="resident">Resident / Buyer</option><option value="vendor">Vendor</option><option value="admin">Admin</option></select></div><div id="auth-admin-group" class="form-group" style="display:none"><label>Admin access code</label><input id="auth-admin-code" type="password" class="form-control" autocomplete="current-password" placeholder="Admin-only passcode"></div><div id="auth-unit-group" style="display:none"><div class="form-group"><label>Apartment name</label><select id="auth-apartment" class="form-control"><option value="">Choose apartment</option>'+['Shriram Surabhi','Mahindra Eden','Sattva Misty Charm','Godrej Eternity','Purva Highlands','Sirri Habitat','Anand Aster','Shriram Symphonye'].map(a=>'<option>'+a+'</option>').join('')+'</select></div><div class="form-group"><label>Tower / Block (optional)</label><input id="auth-tower" class="form-control" maxlength="40"></div><div class="form-group"><label>Floor / Other (optional)</label><input id="auth-floor" class="form-control" maxlength="40"></div><div class="form-group"><label>Apartment number</label><input id="auth-flat" class="form-control" maxlength="20"></div></div><div id="auth-vendor-group" style="display:none"><p class="text-muted">No apartment or flat details are required. Admin approval is needed before you can use your vendor account.</p><div class="form-group"><label>Store type</label><select id="auth-vendor-category" class="form-control"><option value="">Choose store type</option>'+this.categories.map(c=>'<option value="'+this.esc(c.id)+'">'+this.esc(c.name)+'</option>').join('')+'</select></div><div class="form-group"><label>Store name</label><input id="auth-vendor-store" class="form-control" maxlength="100" placeholder="Name of your shop"></div></div><button class="btn btn-primary btn-block" onclick="Portal.verifyAuth()">Continue & register</button><button class="btn btn-outline btn-block" onclick="Portal.authScreen()">Back</button></section>';
+    app.innerHTML='<section class="card"><h2>Complete your StreetHub sign-in</h2><p>Your mobile number must be verified by SMS before registration can be completed.</p><div class="form-group"><label>Your name</label><input id="auth-name" class="form-control" placeholder="Full name"></div>'+(this.credential?'':'<div class="form-group"><label>Choose a password</label><input id="auth-password" type="password" class="form-control" autocomplete="new-password" maxlength="128" placeholder="At least 8 characters"></div>')+'<div class="form-group"><label>Account type</label><select id="auth-role" class="form-control" onchange="Portal.toggleVendorJoin()"><option value="">Choose account type</option><option value="resident">Resident / Buyer</option><option value="vendor">Vendor</option><option value="admin">Admin</option></select></div><div id="auth-admin-group" class="form-group" style="display:none"><label>Admin access code</label><input id="auth-admin-code" type="password" class="form-control" autocomplete="current-password" placeholder="Admin-only passcode"></div><div id="auth-unit-group" style="display:none"><div class="form-group"><label>Apartment name</label><select id="auth-apartment" class="form-control"><option value="">Choose apartment</option>'+['Shriram Surabhi','Mahindra Eden','Sattva Misty Charm','Godrej Eternity','Purva Highlands','Sirri Habitat','Anand Aster','Shriram Symphonye'].map(a=>'<option>'+a+'</option>').join('')+'</select></div><div class="form-group"><label>Tower / Block (optional)</label><input id="auth-tower" class="form-control" maxlength="40"></div><div class="form-group"><label>Floor / Other (optional)</label><input id="auth-floor" class="form-control" maxlength="40"></div><div class="form-group"><label>Apartment number</label><input id="auth-flat" class="form-control" maxlength="20"></div></div><div id="auth-vendor-group" style="display:none"><p class="text-muted">No apartment or flat details are required. Admin approval is needed before you can use your vendor account.</p><div class="form-group"><label>Store type</label><select id="auth-vendor-category" class="form-control"><option value="">Choose store type</option>'+this.categories.map(c=>'<option value="'+this.esc(c.id)+'">'+this.esc(c.name)+'</option>').join('')+'</select></div><div class="form-group"><label>Store name</label><input id="auth-vendor-store" class="form-control" maxlength="100" placeholder="Name of your shop"></div></div><button class="btn btn-primary btn-block" onclick="Portal.verifyAuth()">Continue & register</button><button class="btn btn-outline btn-block" onclick="Portal.authScreen()">Back</button></section>';
   },
   toggleVendorJoin(){
     const role=document.getElementById('auth-role').value;
@@ -170,7 +191,7 @@ const Portal = {
     if(role==='admin'&&!adminCode){this.toast('Enter the Admin access code');return;}
     
     try{
-      const r=await this.api('/auth/verify','POST',{phone,password,credential:this.credential,name,role,...home,storeName,categoryId,adminCode});
+      const r=await this.api('/auth/verify','POST',{phone,password,credential:this.credential,name,role,...home,storeName,categoryId,adminCode,phoneVerificationToken:this.phoneVerificationToken});
       if(r.needsLink){this.linkScreen();return;}
       if(r.pending){document.getElementById('app').innerHTML='<div class="card"><h2>Registration received</h2><p>Your account is awaiting admin approval. You can sign in after approval.</p><button class="btn btn-outline btn-block" onclick="Portal.loginScreen()">Return</button></div>';return;}
       await this.init();
@@ -422,9 +443,9 @@ const Portal = {
   },
   async profile(){
     const unit=[this.user.apartment,this.user.tower,this.user.floor,this.user.flat].filter(Boolean).join(' · ');
-    this.shell('<h2>My profile</h2><section class="card"><div class="form-group"><label>Name</label><input id="profile-name" class="form-control" value="'+this.esc(this.user.name||'')+'"></div><button class="btn btn-outline btn-block" onclick="Portal.saveProfile()">Save profile</button><p>Active mobile: +91 '+this.esc(this.user.phone||'')+'</p><div class="form-group"><label>Change mobile number</label><input id="profile-new-phone" class="form-control" inputmode="numeric" maxlength="10" placeholder="New 10-digit number"></div><button class="btn btn-outline btn-block" onclick="Portal.changePhone()">Update mobile number (no OTP)</button><p class="text-muted">No OTP is used for mobile changes. Your home details are fixed.</p><p class="text-muted">'+this.esc(this.user.role)+'</p><p>Home: '+this.esc(unit||'Not available')+'</p><p class="text-muted">Your home details are fixed to the community whitelist. Each family member can have a separate account.</p></section><section class="card"><button class="btn btn-outline btn-block" onclick="Portal.logout()">Sign out</button></section>','profile');
+    this.shell('<h2>My profile</h2><section class="card"><div class="form-group"><label>Name</label><input id="profile-name" class="form-control" value="'+this.esc(this.user.name||'')+'"></div><button class="btn btn-outline btn-block" onclick="Portal.saveProfile()">Save profile</button><p>Active mobile: +91 '+this.esc(this.user.phone||'')+'</p><div class="form-group"><label>Change mobile number</label><input id="profile-new-phone" class="form-control" inputmode="numeric" maxlength="10" placeholder="New 10-digit number"></div><button class="btn btn-outline btn-block" onclick="Portal.beginPhoneChange()">Verify and update mobile number</button><p class="text-muted">The new number must be verified by SMS. Your home details are fixed.</p><p class="text-muted">'+this.esc(this.user.role)+'</p><p>Home: '+this.esc(unit||'Not available')+'</p><p class="text-muted">Your home details are fixed to the community whitelist. Each family member can have a separate account.</p></section><section class="card"><button class="btn btn-outline btn-block" onclick="Portal.logout()">Sign out</button></section>','profile');
   },
   async saveProfile(){try{await this.api('/profile','PUT',{name:document.getElementById('profile-name').value.trim()});this.user.name=document.getElementById('profile-name').value.trim();this.toast('Profile updated');this.profile();}catch(e){this.toast(e.message);}},
-  async changePhone(){const phone=document.getElementById('profile-new-phone').value.trim();if(!/^[6-9]\d{9}$/.test(phone)){this.toast('Enter a valid 10-digit mobile number');return;}try{await this.api('/profile/phone','POST',{phone});this.user.phone=phone;this.toast('Mobile number updated');this.profile();}catch(e){this.toast(e.message);}},
+  async changePhone(){return this.beginPhoneChange();},
   async logout(){try{await this.api('/auth/logout','POST',{});}catch(_){}this.user=null;this.pendingPassword='';this.init();}
 };

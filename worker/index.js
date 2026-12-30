@@ -45,13 +45,14 @@ async function googleAuth(b, env) {
   const code = String(env.ADMIN_ACCESS_CODE||env.AUTH_TEST_CODE||"");
   const codeOK = !!code && String(b.adminCode||"") === code;
   const phone = String(b.phone||""), isAdminPhone = p => p === String(env.ADMIN_PHONE||"");
+  if (b.mode !== "login" && !(await phoneProof(b.phoneVerificationToken, phone, env))) return fail("Verify this mobile number by SMS before registering or linking an account",401);
   const enter = async u => {
     if (u.status !== "approved") return json({ok:true,pending:true,role:u.role});
     const t = await sign({uid:u.id,exp:Date.now()+400*86400000}, env.SESSION_SECRET);
     return json({ok:true,user:{id:u.id,phone:u.phone,name:u.name,role:u.role}},200,setCookie(t));
   };
   const mine = await env.DB.prepare("SELECT * FROM users WHERE google_sub=?").bind(g.sub).first();
-  const link = u => env.DB.prepare("UPDATE users SET google_sub=?,failed_logins=0,must_change=0,updated_at=? WHERE id=?").bind(g.sub,now(),u.id).run();
+  const link = u => env.DB.prepare("UPDATE users SET google_sub=?,phone_verified_at=?,failed_logins=0,must_change=0,updated_at=? WHERE id=?").bind(g.sub,now(),now(),u.id).run();
   if (mine) {
     if (b.mode !== "login" && mine.role !== "admin") return fail("This Google account is already registered. Sign in instead.",409);
     if (mine.role === "admin") {
@@ -66,7 +67,7 @@ async function googleAuth(b, env) {
     if (!isAdminPhone(phone) || !codeOK || (found && found.role !== "admin")) return fail("Admin phone or admin access code is incorrect",401);
     if (found) { await link(found); return enter(found); }
     const uid = id();
-    await env.DB.prepare("INSERT INTO users(id,phone,name,role,status,google_sub) VALUES(?,?,?,'admin','approved',?)").bind(uid,phone,String(b.name||"Administrator").slice(0,80),g.sub).run();
+    await env.DB.prepare("INSERT INTO users(id,phone,name,role,status,google_sub,phone_verified_at) VALUES(?,?,?,'admin','approved',?,?)").bind(uid,phone,String(b.name||"Administrator").slice(0,80),g.sub,now()).run();
     return enter({id:uid,phone,name:b.name||"Administrator",role:"admin",status:"approved"});
   }
   if (found) {
@@ -92,7 +93,7 @@ async function googleAuth(b, env) {
     if (!home) return fail("Select your apartment and enter your apartment number");
   }
   const status = role === "resident" ? "approved" : "pending";
-  stmts.push(env.DB.prepare("INSERT INTO users(id,phone,name,role,unit_id,floor,status,google_sub) VALUES(?,?,?,?,?,?,?,?)").bind(uid,phone,name,role,home.unitId,home.floor,status,g.sub));
+  stmts.push(env.DB.prepare("INSERT INTO users(id,phone,name,role,unit_id,floor,status,google_sub,phone_verified_at) VALUES(?,?,?,?,?,?,?,?,?)").bind(uid,phone,name,role,home.unitId,home.floor,status,g.sub,now()));
   if (role === "vendor") {
     const storeName = String(b.storeName||"").trim(), categoryId = String(b.categoryId||"");
     if (!storeName || storeName.length > 100 || !(await env.DB.prepare("SELECT id FROM store_categories WHERE id=? AND active=1").bind(categoryId).first())) return fail("Enter a store name and choose a store type");
@@ -100,6 +101,10 @@ async function googleAuth(b, env) {
   }
   await env.DB.batch(stmts);
   return enter({id:uid,phone,name,role,status});
+}
+async function phoneProof(token, phone, env) {
+  const proof = await verify(token, env.SESSION_SECRET);
+  return proof && proof.purpose === "phone-verification" && proof.phone === phone ? proof : null;
 }
 async function sign(payload, secret) {
   const data = b64(enc.encode(JSON.stringify(payload)));
@@ -145,7 +150,9 @@ const storePublic = s => ({
 export default {
  async fetch(req, env) {
   const url = new URL(req.url), path = url.pathname, method = req.method;
-  if (method === "OPTIONS") return new Response(null,{headers:{"access-control-allow-origin":url.origin,"access-control-allow-credentials":"true","access-control-allow-methods":"GET,POST,PUT,PATCH,DELETE,OPTIONS","access-control-allow-headers":"content-type"}});
+  const origin = req.headers.get("origin");
+  if (origin && origin !== url.origin) return fail("Cross-origin requests are not allowed",403);
+  if (method === "OPTIONS") return new Response(null,{headers:{"access-control-allow-origin":url.origin,"access-control-allow-credentials":"true","access-control-allow-methods":"GET,POST,PUT,PATCH,DELETE,OPTIONS","access-control-allow-headers":"content-type","vary":"Origin"}});
   if (!path.startsWith("/api/")) {
    if (!env.ASSETS) return new Response("StreetHub API");
    const page = await env.ASSETS.fetch(req), shopId = url.searchParams.get("shop");
@@ -159,7 +166,26 @@ export default {
    if (method==="POST" && path==="/api/auth/start") {
     const b=await body(req), phone=String(b.phone||"");
     if(!phoneOK(phone)) return fail("Enter a valid 10-digit Indian mobile number");
-    return json({ok:true,message:"No-OTP sign-in enabled"});
+    const account=String(env.TWILIO_ACCOUNT_SID||""), auth=String(env.TWILIO_AUTH_TOKEN||""), service=String(env.TWILIO_VERIFY_SERVICE_SID||"");
+    if(!account||!auth||!service) return fail("SMS verification is not configured. Registration and mobile-number changes are temporarily unavailable; existing password sign-in remains available.",503);
+    const recent=await env.DB.prepare("SELECT COUNT(*) AS count FROM phone_verification_requests WHERE phone=? AND created_at>=datetime('now','-10 minutes')").bind(phone).first();
+    if(Number(recent?.count||0)>=3) return fail("Too many verification requests. Please wait 10 minutes before trying again.",429);
+    const response=await fetch("https://verify.twilio.com/v2/Services/"+encodeURIComponent(service)+"/Verifications",{method:"POST",headers:{authorization:"Basic "+btoa(account+":"+auth),"content-type":"application/x-www-form-urlencoded"},body:new URLSearchParams({To:"+91"+phone,Channel:"sms"})});
+    if(!response.ok) return fail("SMS verification could not be started. Please try again later.",502);
+    await env.DB.prepare("INSERT INTO phone_verification_requests(id,phone) VALUES(?,?)").bind(id(),phone).run();
+    return json({ok:true,message:"Verification code sent by SMS"});
+   }
+   if (method==="POST" && path==="/api/auth/otp/verify") {
+    const b=await body(req), phone=String(b.phone||""), code=String(b.code||"").trim();
+    if(!phoneOK(phone)||!/^\d{4,10}$/.test(code)) return fail("Enter your 10-digit mobile number and SMS verification code");
+    const account=String(env.TWILIO_ACCOUNT_SID||""), auth=String(env.TWILIO_AUTH_TOKEN||""), service=String(env.TWILIO_VERIFY_SERVICE_SID||"");
+    if(!account||!auth||!service) return fail("SMS verification is not configured",503);
+    const response=await fetch("https://verify.twilio.com/v2/Services/"+encodeURIComponent(service)+"/VerificationChecks",{method:"POST",headers:{authorization:"Basic "+btoa(account+":"+auth),"content-type":"application/x-www-form-urlencoded"},body:new URLSearchParams({To:"+91"+phone,Code:code})});
+    if(!response.ok) return fail("The verification code is incorrect or expired. Request a new code and try again.",401);
+    const result=await response.json();
+    if(result.status!=="approved") return fail("The verification code is incorrect or expired.",401);
+    const token=await sign({phone,purpose:"phone-verification",exp:Date.now()+10*60*1000},env.SESSION_SECRET);
+    return json({ok:true,phoneVerificationToken:token});
    }
    if (method==="GET" && path==="/api/auth/config") return json({googleClientId:env.GOOGLE_CLIENT_ID||""});
    if (method==="POST" && path==="/api/auth/verify") {
@@ -167,6 +193,7 @@ export default {
     const b=await body(req), phone=String(b.phone||""), role=b.mode==="login"?"admin":b.role==="vendor"?"vendor":b.role==="admin"?"admin":"resident";
     if(!phoneOK(phone)) return fail("Enter a valid 10-digit Indian mobile number");
     const password=String(b.password||""), login=b.mode==="login";
+    if(!login && !(await phoneProof(b.phoneVerificationToken,phone,env))) return fail("Verify this mobile number by SMS before registering",401);
     if(password.length<8||password.length>128) return fail("Password must be 8 to 128 characters");
     const isAdminPhone=phone===String(env.ADMIN_PHONE||"");
     if(login) {
@@ -202,7 +229,7 @@ export default {
     if(user && user.role!=="admin") return fail("This number is already registered. Use Sign in.",409);
     if(!user) {
       if(role==="admin") {
-        const uid=id(); await env.DB.prepare("INSERT INTO users(id,phone,name,role,status) VALUES(?,?,?,'admin','approved')").bind(uid,phone,String(b.name||"Administrator").slice(0,80)).run();
+        const uid=id(); await env.DB.prepare("INSERT INTO users(id,phone,name,role,status,phone_verified_at) VALUES(?,?,?,'admin','approved',?)").bind(uid,phone,String(b.name||"Administrator").slice(0,80),now()).run();
       } else {
         const name=String(b.name||"").trim();
         if(!name || name.length>80) return fail("Enter your name");
@@ -218,7 +245,7 @@ export default {
           if(!category) return fail("Choose a valid store type");
         }
         const uid=id();
-        await env.DB.prepare("INSERT INTO users(id,phone,name,role,unit_id,floor,status) VALUES(?,?,?,?,?,?,?)").bind(uid,phone,name,role,home.unitId,home.floor,role==="resident"?"approved":"pending").run();
+        await env.DB.prepare("INSERT INTO users(id,phone,name,role,unit_id,floor,status,phone_verified_at) VALUES(?,?,?,?,?,?,?,?)").bind(uid,phone,name,role,home.unitId,home.floor,role==="resident"?"approved":"pending",now()).run();
         if(role==="vendor") {
           await env.DB.prepare("INSERT INTO vendor_store_requests(id,vendor_id,store_name,category_id) VALUES(?,?,?,?)").bind(id(),uid,String(b.storeName).trim(),String(b.categoryId)).run();
         }
@@ -227,7 +254,7 @@ export default {
     } else if(user.role!=="admin" && role!==user.role) {
       return fail("This mobile number is already registered as "+user.role+". Sign in using that account type.",409);
     }
-    if(user && !user.password_hash) await env.DB.prepare("UPDATE users SET password_hash=? WHERE id=?").bind(await hashPassword(password),user.id).run();
+    if(user && !user.password_hash) await env.DB.prepare("UPDATE users SET password_hash=?,phone_verified_at=COALESCE(phone_verified_at,?) WHERE id=?").bind(await hashPassword(password),now(),user.id).run();
     if(user && user.role==="vendor" && user.status==="pending" && !login) {
       const storeName=String(b.storeName||"").trim(),categoryId=String(b.categoryId||"");
       if(!storeName||storeName.length>100||!categoryId) return fail("Enter a store name and choose a store type");
@@ -459,17 +486,23 @@ export default {
     }
    }
    if(path==="/api/orders" && method==="POST" && user.role==="resident") {
-    const b=await body(req), store=await env.DB.prepare("SELECT * FROM stores WHERE id=?").bind(String(b.storeId)).first();
-    if(!store||!store.is_open||!store.published_json) return fail("This store is not accepting orders",409);
-    const catalogue=JSON.parse(store.published_json), items=[];
-    for(const requested of (Array.isArray(b.items)?b.items:[])) {
-      const p=catalogue.find(x=>String(x.id)===String(requested.productId));
-      const qty=Math.max(1,Math.min(99,Number(requested.qty)||1));
+    const b=await body(req), store=await env.DB.prepare("SELECT * FROM stores WHERE id=?").bind(String(b.storeId||"")).first();
+    if(!store||!store.vendor_id||!store.is_open||!store.published_json) return fail("This store is not accepting orders",409);
+    const catalogue=JSON.parse(store.published_json), items=[], seenProducts=new Set();
+    if(!Array.isArray(b.items)||b.items.length===0||b.items.length>100) return fail("Cart must contain between 1 and 100 products");
+    for(const requested of b.items) {
+      const productId=String(requested?.productId||""), qty=Number(requested?.qty);
+      const p=catalogue.find(x=>String(x.id)===productId);
       if(!p) return fail("A product is no longer available in the published catalogue",409);
-      items.push({productId:p.id,name:p.name,price:Number(p.price)||0,qty,lineTotal:(Number(p.price)||0)*qty});
+      if(seenProducts.has(productId)) return fail("Cart contains a duplicate product",400);
+      if(!Number.isInteger(qty)||qty<1||qty>99) return fail("Each product quantity must be a whole number between 1 and 99");
+      seenProducts.add(productId);
+      const price=Number(p.price);
+      if(!Number.isFinite(price)||price<0) return fail("A product has an invalid published price",409);
+      items.push({productId:p.id,name:p.name,price,qty,lineTotal:price*qty});
     }
-    if(!items.length) return fail("Cart is empty");
-    const fulfilment=b.fulfilment==="delivery"?"delivery":"pickup";
+    const fulfilment=b.fulfilment;
+    if(fulfilment!=="delivery"&&fulfilment!=="pickup") return fail("Choose delivery or pickup");
     if(fulfilment==="delivery"&&!store.fulfil_delivery) return fail("Delivery is not offered by this store");
     if(fulfilment==="pickup"&&!store.fulfil_pickup) return fail("Pickup is not offered by this store");
     const payment=String(b.paymentMethod||"cash_pickup");
@@ -516,6 +549,10 @@ export default {
     const other=user.role==="vendor"?null:store.vendor_id;
     if(user.role==="vendor"&&store.vendor_id!==user.id) return fail("Not your store",403);
     if(method==="GET") {
+      if(user.role==="resident") {
+        const residentOrder=await env.DB.prepare("SELECT id FROM orders WHERE store_id=? AND resident_id=? AND vendor_id=? LIMIT 1").bind(store.id,user.id,store.vendor_id).first();
+        if(!residentOrder) return fail("Chat is available only after ordering from this store",403);
+      }
       const rows=await env.DB.prepare("SELECT * FROM messages WHERE store_id=? AND (sender_id=? OR recipient_id=?) ORDER BY created_at LIMIT 300").bind(store.id,user.id,user.id).all();
       return json({messages:rows.results});
     }
@@ -532,9 +569,10 @@ export default {
    if(path==="/api/profile/phone" && method==="POST") {
     const b=await body(req),phone=String(b.phone||"");
     if(!phoneOK(phone))return fail("Enter a valid 10-digit Indian mobile number");
+    if(!(await phoneProof(b.phoneVerificationToken,phone,env)))return fail("Verify the new mobile number by SMS before changing it",401);
     const taken=await env.DB.prepare("SELECT id FROM users WHERE phone=? AND id!=?").bind(phone,user.id).first();
     if(taken)return fail("That mobile number is already registered",409);
-    await env.DB.prepare("UPDATE users SET phone=?,updated_at=? WHERE id=?").bind(phone,now(),user.id).run();
+    await env.DB.prepare("UPDATE users SET phone=?,phone_verified_at=?,updated_at=? WHERE id=?").bind(phone,now(),now(),user.id).run();
     return json({ok:true});
    }
    if(path==="/api/push/subscribe" && method==="POST") {
