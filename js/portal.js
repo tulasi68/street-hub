@@ -3,6 +3,13 @@ const Portal = {
   user:null, stores:[], categories:[], units:[], selectedStore:null,
   esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));},
   money(v){return '₹'+Number(v||0).toFixed(2);},
+  statusLabel(status){
+    return ({received:'Order received',accepted:'Accepted by shop',preparing:'Being prepared',ready:'Ready for pickup',out_for_delivery:'Out for delivery',completed:'Completed',rejected:'Declined by shop',cancelled:'Cancelled'})[status]||String(status||'Unknown').replace(/_/g,' ');
+  },
+  nextOrderStatuses(order){
+    const map={received:['accepted','rejected'],accepted:['preparing','cancelled'],preparing:order.fulfilment==='delivery'?['out_for_delivery','cancelled']:['ready','cancelled'],ready:['completed'],out_for_delivery:['completed']};
+    return map[order.status]||[];
+  },
   async api(path,method='GET',data){
     const r=await fetch('/api'+path,{method,credentials:'same-origin',headers:data?{'content-type':'application/json'}:{},body:data?JSON.stringify(data):undefined});
     const j=await r.json().catch(()=>({error:'Unexpected server response'}));
@@ -261,10 +268,26 @@ const Portal = {
   },
   async orders(){
     const r=await this.api('/orders'),rows=r.orders||[];
-    this.shell('<h2>Orders</h2>'+(!rows.length?'<div class="empty">No orders yet.</div>':rows.map(o=>'<article class="card"><div class="flex-between"><strong>'+this.esc(o.store_name||o.store_id)+'</strong><span class="badge">'+this.esc(o.status)+'</span></div><p class="text-muted">'+new Date(o.created_at+'Z').toLocaleString()+' · '+this.money(o.total)+'</p>'+(o.resident?'<p>'+this.esc(o.resident.name)+' · +91 '+this.esc(o.resident.phone)+'<br>'+this.esc(o.resident.apartment||'')+' '+this.esc(o.resident.tower||'')+' '+this.esc(o.resident.floor||'')+' '+this.esc(o.resident.flat||'')+'</p>':'')+'<ul>'+o.items.map(i=>'<li>'+this.esc(i.name)+' × '+i.qty+' — '+this.money(i.lineTotal)+'</li>').join('')+'</ul>'+(this.user.role==='vendor'?'<div class="form-group"><select id="order-status-'+o.id+'" class="form-control"><option>'+this.esc(o.status)+'</option>'+['accepted','preparing','ready','out_for_delivery','completed','rejected','cancelled'].filter(x=>x!==o.status).map(x=>'<option>'+x+'</option>').join('')+'</select></div><button class="btn btn-outline btn-block" onclick="Portal.updateOrder(\''+o.id+'\')">Update status</button><button class="btn btn-outline btn-block" onclick="Portal.chat(\''+o.store_id+'\',\''+o.resident_id+'\',true)">Message buyer</button>':'')+'</article>').join('')),'orders');
+    const cards=rows.map(o=>{
+      const steps=['received','accepted','preparing',o.fulfilment==='delivery'?'out_for_delivery':'ready','completed'];
+      const terminal=['rejected','cancelled'].includes(o.status);
+      const currentIndex=steps.indexOf(o.status);
+      const progress=terminal
+        ? '<p class="text-muted">'+this.statusLabel(o.status)+'</p>'
+        : '<ol class="order-progress">'+steps.map((s,i)=>'<li class="'+(i<=currentIndex?'done':'')+'">'+this.statusLabel(s)+'</li>').join('')+'</ol>';
+      const updated=o.updated_at||o.created_at;
+      const vendorActions=this.user.role==='vendor'?(()=>{
+        const next=this.nextOrderStatuses(o);
+        return next.length?'<div class="form-group"><label for="order-status-'+this.esc(o.id)+'">Next status</label><select id="order-status-'+this.esc(o.id)+'" class="form-control">'+next.map(s=>'<option value="'+s+'">'+this.statusLabel(s)+'</option>').join('')+'</select></div><button class="btn btn-outline btn-block" onclick="Portal.updateOrder(\''+this.esc(o.id)+'\')">Update order</button>':'<p class="text-muted">No further status changes are available.</p>';
+      })():'';
+      return '<article class="card"><div class="flex-between"><strong>'+this.esc(o.store_name||o.store_id)+'</strong><span class="badge">'+this.statusLabel(o.status)+'</span></div><p class="text-muted">'+new Date(o.created_at+'Z').toLocaleString()+' · '+this.money(o.total)+'</p>'+(this.user.role==='resident'?'<p class="text-muted">Last updated: '+new Date(updated+'Z').toLocaleString()+'</p>'+progress:'')+(o.resident?'<p>'+this.esc(o.resident.name)+' · +91 '+this.esc(o.resident.phone)+'<br>'+this.esc(o.resident.apartment||'')+' '+this.esc(o.resident.tower||'')+' '+this.esc(o.resident.floor||'')+' '+this.esc(o.resident.flat||'')+'</p>':'')+'<ul>'+o.items.map(i=>'<li>'+this.esc(i.name)+' × '+i.qty+' — '+this.money(i.lineTotal)+'</li>').join('')+'</ul>'+vendorActions+(this.user.role==='vendor'?'<button class="btn btn-outline btn-block" onclick="Portal.chat(\''+this.esc(o.store_id)+'\',\''+this.esc(o.resident_id)+'\',true)">Message buyer</button>':'')+'</article>';
+    }).join('');
+    this.shell('<h2>Orders</h2>'+(!rows.length?'<div class="empty">No orders yet.</div>':cards),'orders');
   },
   async updateOrder(id){
-    try{await this.api('/orders/'+id,'PATCH',{status:document.getElementById('order-status-'+id).value});this.toast('Order updated');this.orders();}catch(e){this.toast(e.message);}
+    const status=document.getElementById('order-status-'+id)?.value;
+    if(!status)return;
+    try{await this.api('/orders/'+id,'PATCH',{status});this.toast('Order updated');await this.orders();}catch(e){this.toast(e.message);}
   },
   async chat(storeId,residentId,vendor=false){
     const app=document.getElementById('app');
