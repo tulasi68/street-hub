@@ -4,7 +4,7 @@ StreetHub is a mobile-first marketplace for a closed residential community.
 
 ## Product model
 
-- **Residents:** browse published stores, add items to a cart, place a separate order per store, pay the vendor directly using the vendor's UPI ID/payment link, and contact vendors by call, WhatsApp or in-app chat after ordering.
+- **Residents:** browse published stores, add items to a cart, place a separate order per store, pay the vendor directly using the vendor's UPI ID/payment link, and contact vendors by call, WhatsApp or in-app chat after ordering. New resident accounts remain pending until an administrator confirms community membership.
 - **Vendors:** one account and one active mobile number can manage multiple assigned stores. Each store has its own catalogue, announcement, payment settings and open/closed status.
 - **Admin:** approve accounts, maintain store types, create/delete stores, assign vendor access, and import the fixed apartment/tower/flat whitelist.
 
@@ -15,6 +15,7 @@ StreetHub is a mobile-first marketplace for a closed residential community.
 - Vendor backup/restore is manual and the vendor's responsibility.
 - Shared data is limited to account records, store directory, published catalogue snapshots, orders and in-app messages.
 - Stock is informational only; placing an order does not deduct it.
+- Pharmacy ordering is disabled until the community has a documented pharmacist and licence verification process. This avoids treating a vendor-entered pharmacy listing as a verified pharmacy.
 - A closed store remains browseable but does not accept orders.
 - Vendor deletion removes the vendor's shared stores, orders and messages. Copies already saved on resident devices cannot be remotely erased.
 
@@ -36,7 +37,7 @@ Set these as Worker secrets/variables in Cloudflare (never commit them to Git):
 - `TWILIO_AUTH_TOKEN`
 - `TWILIO_VERIFY_SERVICE_SID`
 
-The OTP flow deliberately fails closed until Twilio Verify is configured. The first successful OTP login from `ADMIN_PHONE` creates the single admin account. All other registrations require an apartment/tower/flat entry and remain pending until admin approval.
+SMS verification is required for new registrations, Google-account linking and mobile-number changes. Resident accounts also require administrator approval because apartment/flat details are not checked against an external resident directory. These actions fail closed until all three Twilio Verify secrets are configured; existing password sign-in remains available. SMS requests are limited to three per phone number in a rolling ten-minute window. The first successful OTP registration from `ADMIN_PHONE` creates the single admin account. Other vendor registrations remain pending until admin approval. Accounts created before phone verification was introduced are not retroactively verified; their stored numbers must not be treated as independently verified.
 
 ## Deploy
 
@@ -53,4 +54,5 @@ Do not deploy until the required secrets are configured. The migration is alread
 
 - Browser portal and Worker JavaScript syntax checked.
 - D1 migration applied successfully; tables and seeded store types created.
-- End-to-end OTP, registration, approval, vendor publishing, ordering, payment hand-off and messaging still require a live configured Worker and test accounts.
+- JavaScript syntax and all ordered D1 migrations are checked in CI.
+- End-to-end SMS delivery, OTP verification, registration, approval, vendor publishing, ordering, payment hand-off and messaging still require a live configured Worker, Twilio Verify credentials and test accounts.

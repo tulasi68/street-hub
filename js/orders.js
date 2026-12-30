@@ -23,7 +23,7 @@ const Orders = {
       return;
     }
 
-    let html = `<h2 style="margin-bottom:14px;">Orders, Bookings & Chats</h2>`;
+    let html = `<h2 style="margin-bottom:14px;">Preview Orders, Bookings & Chats</h2><p class="text-muted">This history belongs to the sample preview on this device. Live community orders appear after signing in.</p>`;
     if (hasChats) {
       html += `<div class="section-title">Recent chats <a href="#" onclick="Chat.showInbox(); return false;">See all</a></div>`;
       chatThreads.slice(0, 3).forEach(t => {

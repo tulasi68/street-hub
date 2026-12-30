@@ -24,7 +24,7 @@ const Cart = {
       byShop[item.shopId].items.push(item);
     });
 
-    let html = `<h2 style="margin-bottom:12px;">Your Cart</h2>`;
+    let html = `<h2 style="margin-bottom:12px;">Preview Cart</h2><p class="text-muted">This demo cart is stored only on this device. It does not create a real vendor order.</p>`;
 
     Object.entries(byShop).forEach(([shopId, group]) => {
       html += `
@@ -143,7 +143,7 @@ const Cart = {
         </div>
       </div>
 
-      <button class="btn btn-success btn-block" onclick="Cart.placeOrder()">Place Order</button>
+      <button class="btn btn-success btn-block" onclick="Cart.placeOrder()">Save preview order</button>
     `;
   },
 
@@ -197,10 +197,10 @@ const Cart = {
     app.innerHTML = `
       <div class="card" style="text-align:center; padding:28px 16px;">
         <div style="font-size:3rem;">✅</div>
-        <h2 style="margin:12px 0;">Order Placed!</h2>
+        <h2 style="margin:12px 0;">Preview order saved</h2>
         <p style="font-size:1.1rem;">Reference</p>
         <p style="font-size:1.5rem; font-weight:700; letter-spacing:1px; margin:8px 0;">${orderGroup}</p>
-        <p class="text-muted">You will receive updates from each shop. You can also track in the Orders tab.</p>
+        <p class="text-muted">This order is saved on this device only. It has not been sent to a shop and no vendor updates will arrive.</p>
         <button class="btn btn-primary btn-block" style="margin-top:20px;" onclick="Orders.show()">View Orders</button>
         <button class="btn btn-outline btn-block" onclick="App.showHome()">Back to Home</button>
       </div>
