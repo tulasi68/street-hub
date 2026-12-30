@@ -18,7 +18,13 @@ const Home = {
         <p style="opacity:0.85; font-size:0.8rem; margin-top:10px;">${openCount} places open right now</p>
       </div>
 
-      <section class="card community-entry" aria-labelledby="community-entry-title">\n        <h3 id="community-entry-title">Your community marketplace</h3>\n        <p class="text-muted">Sign in to browse live shop catalogues, place orders and manage your community account.</p>\n        <button class="btn btn-primary btn-block" type="button" onclick="Portal.init()">Sign in or create an account</button>\n      </section>\n\n      <div class="section-title">What do you need?</div>
+      <section class="card community-entry" aria-labelledby="community-entry-title">
+        <h3 id="community-entry-title">Your community marketplace</h3>
+        <p class="text-muted">Sign in to browse live shop catalogues, place orders and manage your community account.</p>
+        <button class="btn btn-primary btn-block" type="button" onclick="Portal.init()">Sign in or create an account</button>
+      </section>
+
+      <div class="section-title">What do you need?</div>
       <div class="category-grid">
         ${CATEGORIES.map(c => {
           const openShops = getShopsByCategory(c.id).filter(s => s.status === 'open').length;
