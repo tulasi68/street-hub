@@ -45,7 +45,7 @@ const Portal = {
     document.getElementById('app').innerHTML=content;
     const nav=document.getElementById('bottom-nav');
     if(!this.user){nav.innerHTML='';return;}
-    const tabs=this.user.role==='admin'?[['home','Admin'],['stores','Stores'],['profile','Profile']]:
+    const tabs=this.user.role==='admin'?[['home','Admin'],['stores','Stores'],['orders','Orders'],['profile','Profile']]:
       this.user.role==='vendor'?[['home','My stores'],['orders','Orders'],['profile','Profile']]:
       [['home','Explore'],['cart','Cart'],['orders','Orders'],['profile','Profile']];
     nav.innerHTML=tabs.map(([id,label])=>'<button class="nav-item '+(active===id?'active':'')+'" onclick="Portal.go(\''+id+'\')">'+label+'</button>').join('');
