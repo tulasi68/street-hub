@@ -21,7 +21,8 @@ The **authenticated community marketplace is the primary experience**. The older
 ### Vendors
 - Register with their own mobile number and complete SMS verification.
 - Wait for administrator approval and store assignment.
-- Manage store details, opening status, announcements and product catalogues.
+- Switch each assigned store between **Open** and **Closed** directly from the My Stores screen; availability changes are saved to the server immediately.
+- Manage store details, announcements and product catalogues.
 - Import catalogues from CSV, keep local drafts/backups and explicitly publish catalogues for residents.
 - Configure pickup/delivery options and vendor payment hand-off details.
 
