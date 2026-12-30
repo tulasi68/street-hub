@@ -494,10 +494,20 @@ export default {
    }
    const orderMatch=path.match(/^\/api\/orders\/([^/]+)$/);
    if(orderMatch && method==="PATCH" && user.role==="vendor") {
-    const b=await body(req), allowed=["accepted","preparing","ready","out_for_delivery","completed","rejected","cancelled"];
-    if(!allowed.includes(b.status)) return fail("Invalid order status");
-    const r=await env.DB.prepare("UPDATE orders SET status=?,updated_at=? WHERE id=? AND vendor_id=?").bind(b.status,now(),orderMatch[1],user.id).run();
-    return json({ok:true,changes:r.meta.changes});
+    const b=await body(req), target=String(b.status||"");
+    const order=await env.DB.prepare("SELECT id,status,fulfilment FROM orders WHERE id=? AND vendor_id=?").bind(orderMatch[1],user.id).first();
+    if(!order) return fail("Order not found",404);
+    const transitions={
+      received:["accepted","rejected"],
+      accepted:["preparing","cancelled"],
+      preparing:order.fulfilment==="delivery"?["out_for_delivery","cancelled"]:["ready","cancelled"],
+      ready:["completed"],
+      out_for_delivery:["completed"]
+    };
+    if(!(transitions[order.status]||[]).includes(target)) return fail("That status change is not allowed. Refresh the order and choose its next available step.",409);
+    const r=await env.DB.prepare("UPDATE orders SET status=?,updated_at=? WHERE id=? AND vendor_id=? AND status=?").bind(target,now(),orderMatch[1],user.id,order.status).run();
+    if(!r.meta.changes) return fail("Order changed elsewhere. Refresh and try again.",409);
+    return json({ok:true,status:target});
    }
    const chatMatch=path.match(/^\/api\/stores\/([^/]+)\/messages$/);
    if(chatMatch && user.role!=="admin") {
