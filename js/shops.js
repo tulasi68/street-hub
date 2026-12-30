@@ -340,7 +340,7 @@ const Shops = {
         </div>
       </div>
 
-      <button class="btn btn-success btn-block" onclick='Shops.confirmBooking(${JSON.stringify(service).replace(/'/g, "&#39;")}, ${shopId})'>Confirm Booking</button>
+      <button class="btn btn-success btn-block" onclick='Shops.confirmBooking(${JSON.stringify(service).replace(/'/g, "&#39;")}, ${shopId})'>Save preview booking</button>
       <button class="btn btn-outline btn-block" onclick="Chat.open(${shopId})">Or chat with shop</button>
     `;
   },
@@ -377,11 +377,11 @@ const Shops = {
     app.innerHTML = `
       <div class="card" style="text-align:center; padding: 28px 16px;">
         <div style="font-size:3rem;">✅</div>
-        <h2 style="margin:12px 0;">Booking Confirmed</h2>
+        <h2 style="margin:12px 0;">Preview booking saved</h2>
         <p style="font-size:1.1rem; font-weight:600;">${booking.id}</p>
         <p class="text-muted" style="margin:8px 0;">${service.name} at ${shop.name}</p>
         <p class="text-muted">${time}</p>
-        <p style="margin-top:16px; font-size:0.9rem;">The shop may call or message you to confirm the exact slot.</p>
+        <p style="margin-top:16px; font-size:0.9rem;">This is a local demo only. No booking was sent to the shop. Contact the shop directly to make a real booking.</p>
         <button class="btn btn-primary btn-block" style="margin-top:20px;" onclick="Orders.show()">View My Bookings</button>
         <button class="btn btn-outline btn-block" onclick="App.showHome()">Back to Home</button>
       </div>
@@ -531,11 +531,11 @@ const Shops = {
     document.getElementById('app').innerHTML = `
       <div class="card" style="text-align:center; padding:28px 16px;">
         <div style="font-size:3rem;">🎉</div>
-        <h2 style="margin:12px 0;">Request Sent!</h2>
+        <h2 style="margin:12px 0;">Preview request saved</h2>
         <p style="font-weight:600;">${booking.id}</p>
         <p class="text-muted" style="margin:8px 0;">${pkg.name} · ${shop.name}</p>
         <p class="text-muted">${date} · ${pax} people</p>
-        <p style="margin-top:16px; font-size:0.9rem;">The venue will confirm availability shortly via call or WhatsApp.</p>
+        <p style="margin-top:16px; font-size:0.9rem;">This is a local demo only. No request was sent to the venue. Contact the venue directly to make a real reservation.</p>
         <button class="btn btn-primary btn-block" style="margin-top:20px;" onclick="Orders.show()">My Bookings</button>
         <button class="btn btn-outline btn-block" onclick="App.showHome()">Home</button>
       </div>
