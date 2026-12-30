@@ -442,3 +442,14 @@ button { -webkit-tap-highlight-color: transparent; }
     transition-duration: 0.01ms !important;
   }
 }
+
+
+/* Resident order progress */
+.order-progress{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;list-style:none;padding:0;margin:14px 0 8px}
+.order-progress li{position:relative;text-align:center;padding:24px 3px 0;font-size:.66rem;line-height:1.25;color:var(--muted);overflow-wrap:anywhere}
+.order-progress li:before{content:"";position:absolute;top:7px;left:50%;width:12px;height:12px;border-radius:50%;background:#cbd5e1;transform:translateX(-50%);z-index:1}
+.order-progress li:after{content:"";position:absolute;top:12px;left:-50%;width:100%;height:3px;background:#e2e8f0}
+.order-progress li:first-child:after{display:none}
+.order-progress li.done{color:var(--primary);font-weight:600}
+.order-progress li.done:before,.order-progress li.done:after{background:var(--primary)}
+@media(max-width:380px){.order-progress li{font-size:.58rem;padding-left:1px;padding-right:1px}}
