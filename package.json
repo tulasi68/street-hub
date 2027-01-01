@@ -1,0 +1,23 @@
+{
+  "name": "street-hub",
+  "private": true,
+  "version": "0.1.0",
+  "description": "StreetHub neighbourhood marketplace",
+  "scripts": {
+    "test": "npm run test:schema && npm run test:e2e",
+    "test:schema": "node tests/schema/migrations.test.js",
+    "test:e2e": "playwright test",
+    "test:e2e:ui": "playwright test --ui",
+    "test:e2e:headed": "playwright test --headed",
+    "test:e2e:report": "playwright show-report",
+    "serve": "npx --yes serve . -l 4173",
+    "validate:js": "node --check js/*.js && node --input-type=module --check < worker/index.js"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.49.0",
+    "serve": "^14.2.4"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
