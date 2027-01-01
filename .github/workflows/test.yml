@@ -1,0 +1,62 @@
+name: Test StreetHub
+
+on:
+  pull_request:
+  push:
+    branches: [main, feature/community-marketplace-v2]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  schema:
+    name: Schema & migrations
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install sqlite3
+        run: sudo apt-get update -qq && sudo apt-get install -y sqlite3
+      - name: Run migration integrity tests
+        run: node tests/schema/migrations.test.js
+
+  e2e:
+    name: Playwright E2E (preview)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci || npm install
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+      - name: Run E2E tests (Chromium / mobile)
+        run: npx playwright test --project="Mobile Chrome"
+      - name: Upload report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7
+
+  # Keep existing syntax validation
+  syntax:
+    name: JS syntax
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check browser scripts
+        run: |
+          for file in js/*.js; do node --check "$file"; done
+      - name: Check Worker module
+        run: node --input-type=module --check < worker/index.js
