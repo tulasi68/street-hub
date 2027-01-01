@@ -1,0 +1,14 @@
+node_modules/
+npm-debug.log*
+.DS_Store
+
+# Playwright
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+
+# Local env / secrets
+.env
+.env.*
+!.env.example
